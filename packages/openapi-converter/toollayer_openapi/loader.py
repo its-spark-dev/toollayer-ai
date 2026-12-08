@@ -201,9 +201,9 @@ def _parse_yaml(text: str) -> Any:
     except yaml.YAMLError:
         raise InvalidDocumentError("the document is not well-formed YAML") from None
     finally:
-        # What `yaml.load` does in its own `finally`: releases the parser and scanner state
-        # rather than leaving it for the collector. PyYAML ships no annotations for it.
-        loader.dispose()  # type: ignore[no-untyped-call]
+        # Match `yaml.load`'s cleanup: release parser and scanner state rather than leaving it
+        # for the collector.
+        loader.dispose()
 
 
 def _enforce_shape(node: object, limits: SourceLimits) -> None:
