@@ -1,3 +1,5 @@
+![ToolLayer AI: from an OpenAPI document to signed tool definitions and policy controlled API execution](docs/assets/social-preview.png)
+
 # ToolLayer AI
 
 > Build once. Orchestrate anywhere.
