@@ -10,6 +10,8 @@
 [![Demo](https://img.shields.io/badge/demo-no%20API%20key-00897B)](#quick-start)
 [![License](https://img.shields.io/badge/license-MIT-e89b20)](LICENSE)
 
+**ToolLayer AI turns an OpenAPI specification into a catalog of tools that a team can review, publish and deploy.** An API owner decides which operations to expose. Each model request then runs against one approved version, with the caller’s permissions enforced at execution time.
+
 During my internship I built the conversion from OpenAPI operations to tools a language model can call. I implemented the admin workflow for reviewing who could call each tool and publishing the approved definitions as a version. I also worked on the middleware that loaded the deployed version and checked the caller’s access at execution time.
 
 **ToolLayer AI is my public reconstruction of that workflow.** One design decision connects the pieces: an administrator can reopen a published version, change one tool’s permissions without the original OpenAPI file, and publish a new version. The running deployment keeps its existing permissions until it loads a snapshot that selects the new version. [Engineering case study](docs/portfolio-case-study.md)
@@ -20,13 +22,54 @@ During my internship I built the conversion from OpenAPI operations to tools a l
 
 ![Review console pairing an OpenAPI ticket lookup with its generated provider-neutral tool definition, including resolved parameter types and validation rules.](docs/assets/00-hero.png)
 
-## Three decisions you can verify
+## Inside the product
 
-| Decision | What happens in the running system |
-|---|---|
-| Give approval a version | Publishing a lead-only ticket lookup leaves the agent’s existing access intact. Selecting the new version for deployment and refreshing the runtime changes the same lookup from HTTP 200 to HTTP 403. [Rollout test](tests/e2e/test_permission_rollout.py) |
-| Check access on the execution path | Of six sample operations, the reviewer publishes five. An agent discovers four. Naming the fifth directly returns HTTP 403. A lead can run it with confirmation. [End-to-end scenario](scripts/demo.py) |
-| Keep model output separate from execution | On 18 actionable requests, a local Qwen3-4B selected the expected tool 18 times. Its first prompt produced the exact arguments 12 times. One call would have closed a ticket the user asked to resolve. [Requests, model outputs and scores](evals/tool-calling/README.md) |
+### Review what the model will see
+
+The converter follows OpenAPI references and describes each operation with a tool name, a closed input schema and bindings for path, query and body arguments. In the review console, an administrator can inspect the source beside the generated definition, exclude an operation, restrict its audience or require confirmation before a write. In the synthetic demo, six operations enter review and five become published tools.
+
+| Review the conversion | Inspect a provider format |
+|:---|:---|
+| [![Source operation and canonical tool schema side by side](docs/assets/02-review-transformation.png)](docs/assets/02-review-transformation.png) | [![Published tool projected into the OpenAI function format](docs/assets/03-provider-projection.png)](docs/assets/03-provider-projection.png) |
+| Trace each generated argument back to the API definition. | See how an optional argument becomes nullable in the OpenAI strict schema. |
+
+OpenAI and Anthropic adapters project the same canonical tool into their respective formats. On the return path, the OpenAI adapter removes null placeholders introduced for optional inputs before the runtime validates the arguments. The HTTP bindings stay with the reviewed tool. [Provider contracts](docs/contracts.md)
+
+### Publish a version, then choose when it goes live
+
+A publication freezes the reviewed definitions. A deployment snapshot pins a version of each selected connector. That separation lets an administrator prepare a narrower permission rule while callers continue using the previous revision.
+
+| Published catalog | Active deployment |
+|:---|:---|
+| [![Published versions with tool counts and content digests](docs/assets/04-published-versions.png)](docs/assets/04-published-versions.png) | [![Deployment snapshot and its callable tools](docs/assets/05-deployment-snapshot.png)](docs/assets/05-deployment-snapshot.png) |
+| Open a draft from an existing version, even without the original specification. | Inspect the active revision and the tools and permissions it actually serves. |
+
+### Follow a request through execution
+
+In the default demo, a deterministic provider proposes a tool and arguments. The runtime filters discovery by role, validates the proposed arguments, checks access and confirmation, then builds the HTTP request from the stored bindings. Naming a tool directly still goes through the execution checks. [End-to-end scenario](scripts/demo.py)
+
+| Allowed lookup | Refused status change |
+|:---|:---|
+| [![Execution trace for a successful ticket lookup](docs/assets/06-runtime-execution.png)](docs/assets/06-runtime-execution.png) | [![Role check refusing a direct call to a restricted tool](docs/assets/07-runtime-rejection.png)](docs/assets/07-runtime-rejection.png) |
+| An agent can see four of the five tools and query the queue. | A direct call to the fifth returns HTTP 403. A lead can perform the write with confirmation. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Spec["OpenAPI document"] --> Review["Convert and review"]
+    Review --> CP["Immutable connector version"]
+    CP --> Snap["Deployment snapshot"]
+    Snap -->|"digest + Ed25519 signature"| RT["Reference runtime<br/>verify · discover · authorize"]
+    User["Request + caller identity"] --> RT
+    RT -->|"validated HTTP call"| API["Synthetic Support API"]
+```
+
+The control plane and runtime share contract definitions and have separate responsibilities.
+The runtime recomputes the content digest and verifies the publisher's Ed25519 signature before
+loading a snapshot. Each request uses one revision from discovery through execution.
+[Architecture and trade-offs](docs/architecture.md) · [Provider contracts](docs/contracts.md) ·
+[Threat model](docs/threat-model.md)
 
 ## What the model got wrong
 
@@ -79,37 +122,6 @@ needed.
 To explore the populated React console, run `KEEP_UP=1 make demo-docker` after setup with
 Docker Compose and a fresh demo volume, then open the [local console](http://localhost:5173).
 `make down` removes the demo containers and their SQLite volume. [Deployment guide](docs/deployment.md)
-
-<details>
-<summary>See the console stages and the execution transcript</summary>
-
-[Register](docs/assets/01-register.png) · [Review the transformation](docs/assets/02-review-transformation.png) ·
-[Inspect the provider format](docs/assets/03-provider-projection.png) ·
-[Publish](docs/assets/04-published-versions.png) · [Deploy](docs/assets/05-deployment-snapshot.png)
-
-![Runtime transcript showing a support agent's filtered ticket lookup returning HTTP 200 after tool discovery, argument validation and authorization.](docs/assets/06-runtime-execution.png)
-
-![Runtime transcript showing a direct call to the restricted ticket status tool rejected for a support agent with HTTP 403.](docs/assets/07-runtime-rejection.png)
-
-[Download the walkthrough](docs/assets/control-plane-walkthrough.webm) · [Project overview image](docs/assets/social-preview.png)
-
-</details>
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Spec["OpenAPI document"] --> CP["Control plane<br/>analyze · review · publish"]
-    CP -->|"versioned deployment snapshot"| RT["Reference runtime<br/>verify · discover · authorize"]
-    User["Request + caller identity"] --> RT
-    RT -->|"validated HTTP call"| API["Synthetic Support API"]
-```
-
-The control plane and runtime share contract definitions and have separate responsibilities.
-The runtime recomputes the content digest and verifies the publisher's Ed25519 signature before
-loading a snapshot. Each request uses one revision from discovery through execution.
-[Architecture and trade-offs](docs/architecture.md) · [Provider contracts](docs/contracts.md) ·
-[Threat model](docs/threat-model.md)
 
 **Scope.** The runtime handles one tool call per request. The local demo uses asserted caller
 roles and has offline signed-token verification available as a separate mode. A failed refresh
