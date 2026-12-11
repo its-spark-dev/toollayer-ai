@@ -59,6 +59,10 @@ export TOOLLAYER_SNAPSHOT_REFRESH_SECONDS="5"
 # disk — a capture that quietly ran in unsigned mode would produce images of a configuration
 # nobody deploys.
 eval "$("${PY_BIN}" scripts/generate_signing_key.py --key-id capture-signing-key)"
+# Only the publishing service receives the private key and the admin credential.
+# Shell variables remain available to the demo client without being inherited by children.
+export -n TOOLLAYER_SNAPSHOT_SIGNING_KEY TOOLLAYER_ADMIN_TOKEN
+
 # Both spellings of the loopback host: the browser treats them as different origins, and a
 # mismatch here surfaces as a silent CORS failure rather than an error the console can show.
 export TOOLLAYER_CONTROL_PLANE_CORS_ORIGINS="http://localhost:${CONSOLE_PORT},http://127.0.0.1:${CONSOLE_PORT}"
@@ -92,8 +96,12 @@ trap cleanup EXIT INT TERM
 start_service() {
   local name="$1" module="$2" port="$3"
   echo "starting ${name} on port ${port}…"
-  "${UVICORN_BIN}" "${module}" --host 127.0.0.1 --port "${port}" --log-level warning \
-    >"${LOG_DIR}/${name}.log" 2>&1 &
+  (
+    if [[ "${name}" == "control-plane" ]]; then
+      export TOOLLAYER_SNAPSHOT_SIGNING_KEY TOOLLAYER_ADMIN_TOKEN
+    fi
+    exec "${UVICORN_BIN}" "${module}" --host 127.0.0.1 --port "${port}" --log-level warning
+  ) >"${LOG_DIR}/${name}.log" 2>&1 &
   PIDS+=("$!")
 }
 

@@ -15,6 +15,7 @@ import type {
   ErrorEnvelope,
   ReviewUpdate,
   SnapshotSummary,
+  ToolDefinition,
   VersionSummary,
 } from './types'
 
@@ -97,6 +98,10 @@ export class ControlPlaneClient {
     return this.request('POST', '/admin/v1/connectors', input)
   }
 
+  openVersionDraft(connectorKey: string, version: string): Promise<Draft> {
+    return this.request('POST', `/admin/v1/connectors/${connectorKey}/versions/${version}/draft`)
+  }
+
   getDraft(connectorKey: string): Promise<Draft> {
     return this.request('GET', `/admin/v1/connectors/${connectorKey}/draft`)
   }
@@ -125,13 +130,6 @@ export class ControlPlaneClient {
     return this.request('GET', `/admin/v1/connectors/${connectorKey}/versions`)
   }
 
-  getVersion(
-    connectorKey: string,
-    version: string,
-  ): Promise<{ summary: VersionSummary; document: Record<string, unknown> }> {
-    return this.request('GET', `/admin/v1/connectors/${connectorKey}/versions/${version}`)
-  }
-
   getAdapterProjection(
     connectorKey: string,
     version: string,
@@ -156,6 +154,13 @@ export class ControlPlaneClient {
     selections: { connector_key: string; version: string }[],
   ): Promise<SnapshotSummary> {
     return this.request('POST', `/admin/v1/deployments/${deploymentKey}/snapshots`, { selections })
+  }
+
+  getSnapshot(
+    deploymentKey: string,
+    revision: number,
+  ): Promise<{ document: { connectors: { tools: ToolDefinition[] }[] } }> {
+    return this.request('GET', `/admin/v1/deployments/${deploymentKey}/snapshots/${revision}`)
   }
 
   listSnapshots(deploymentKey: string): Promise<SnapshotSummary[]> {

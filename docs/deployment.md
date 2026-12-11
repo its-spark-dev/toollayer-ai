@@ -8,10 +8,10 @@ section 10 records exactly what has been verified, and section 11 says what is m
 | | Version | Needed for |
 |---|---|---|
 | Python | 3.11 or 3.12 | The three services |
-| Node.js | 20+ | The console (optional) |
+| Node.js | 24 LTS | The console (optional) |
 | Docker | any recent | `make demo-docker` (optional) |
 
-No API key. No network egress. No external database.
+Dependency installation needs network access. After setup the local demo uses loopback and SQLite.
 
 ## 2. Local development
 
@@ -34,16 +34,17 @@ make run-runtime         # :8082
 And the console:
 
 ```bash
-cd apps/control-plane/frontend && npm install && npm run dev   # :5173
+cd apps/control-plane/frontend && npm ci && npm run dev   # :5173
 ```
 
 ## 3. Docker Compose
 
 ```bash
-docker compose up -d --build
-make demo-docker
-docker compose down -v
+make setup
+KEEP_UP=1 make demo-docker
 ```
+
+Open the populated console at <http://localhost:5173>. Its base URL field uses the Compose service name for requests from the runtime. Set `CONTROL_PLANE_PORT`, `DEMO_API_PORT`, `RUNTIME_PORT`, or `CONSOLE_PORT` to change the host ports before starting the stack. When finished, `make down` removes the containers and their demo data.
 
 Topology:
 
@@ -53,7 +54,7 @@ flowchart LR
         CP["control-plane<br/>:8080"]
         RT["runtime<br/>:8082"]
         API["demo-api<br/>:8081"]
-        UI["console<br/>:80"]
+        UI["console<br/>:8080"]
     end
     VOL[("control-plane-data<br/>SQLite volume")]
 
@@ -78,7 +79,7 @@ call.
 | Control Plane | 8080 | Admin API, internal snapshot API |
 | Demo API | 8081 | The synthetic upstream |
 | Runtime | 8082 | Tool discovery and orchestration |
-| Console | 5173 (dev) / 80 (container) | The review UI |
+| Console | 5173 (host) / 8080 (container) | The review UI |
 
 Override with `CONTROL_PLANE_PORT`, `DEMO_API_PORT`, `RUNTIME_PORT`.
 
@@ -160,11 +161,9 @@ why the overlap exists. `TestKeyRotation` covers both halves.
 
 ### Base image and dependency updates
 
-Base images are pinned to a patch version (`python:3.12.8-slim`, `node:20.18.1-alpine`,
-`nginx:1.27.3-alpine`) rather than a floating tag, so a rebuild is the build that was tested.
-Pinning is only safe if something proposes the next pin: Dependabot watches `docker/`,
-`uv`, npm, and the GitHub Actions used here, and opens a weekly grouped pull request. A pinned
-image that nobody updates is worse than a floating one.
+The [service Dockerfile](../docker/Dockerfile) and [console Dockerfile](../docker/Dockerfile.console)
+pin the base image patch versions. Dependabot tracks those files and the Python and console
+dependency manifests.
 
 Python dependencies resolve through `uv.lock` and install from `requirements.lock` with hashes.
 After changing `pyproject.toml`:
@@ -218,10 +217,11 @@ Being precise about this matters more than sounding finished.
 | Path | Status |
 |---|---|
 | `make setup` on a clean clone | **Verified** — Python 3.11 and 3.12 |
-| `make test` (343 Python tests) | **Verified** — clean clone and CI |
+| `make test` (349 Python tests) | **Verified locally** — the Python CI job runs the same suite |
 | `make lint`, `make typecheck` | **Verified** — Ruff check, Ruff format, strict mypy |
 | `make demo` (three services, full flow) | **Verified** — default and overridden ports |
 | `make capture` (Playwright asset capture) | **Verified** |
+| PostgreSQL 16 with the optional driver | Local check passed for Alembic upgrade, model comparison, HTTP registration and publication |
 | Wheel build, clean install, module and schema import | **Verified** — CI `package` job |
 | Docker image build | **Verified** — CI `docker` job builds every image on every run |
 | `docker compose up` end to end | **Verified** — CI brings the topology up on its health checks and runs `make demo-docker` through it |

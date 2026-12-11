@@ -81,6 +81,17 @@ def get_draft(connector_key: str, session: SessionDep, _: AdminDep) -> DraftResp
     return _draft_response(service.get_draft(session, connector_key))
 
 
+@router.post(
+    "/connectors/{connector_key}/versions/{version}/draft",
+    response_model=DraftResponse,
+    status_code=201,
+)
+def create_version_draft(
+    connector_key: str, version: str, session: SessionDep, _: AdminDep
+) -> DraftResponse:
+    return _draft_response(service.create_version_draft(session, connector_key, version))
+
+
 @router.patch("/connectors/{connector_key}/draft", response_model=DraftResponse)
 def update_draft(
     connector_key: str,

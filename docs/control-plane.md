@@ -93,6 +93,7 @@ prefix plus a digest suffix, so distinct inputs stay distinct.
 | `oneOf` / `allOf` / `anyOf` / `not` | Supporting them means deciding what a partial match does at execution time — a semantic choice the document does not make |
 | Untyped schemas | A value with no declared type cannot be validated |
 | Open objects (`additionalProperties: true`) | Cannot be projected into a closed tool schema |
+| Array, object or nullable URL parameters | The reference runtime encodes one non-null scalar per path or query value |
 | Non-default `style` / `explode` / `allowReserved` | The executor encodes one value per parameter; accepting these would build a request the API cannot parse |
 | Non-JSON request bodies | The executor sends JSON |
 | Per-path or per-operation `servers` | The connector declares one reviewed base URL |
@@ -201,6 +202,7 @@ survive two concurrent requests.
 | `POST` | `/admin/v1/connectors/{key}/publish` | Publish an immutable version |
 | `GET` | `/admin/v1/connectors/{key}/versions` | List published versions |
 | `GET` | `/admin/v1/connectors/{key}/versions/{v}` | The exact published document |
+| `POST` | `/admin/v1/connectors/{key}/versions/{v}/draft` | Open a review from the published tools. An existing draft returns 409. |
 | `POST` | `/admin/v1/connectors/{key}/versions/{v}/disable` | Stop a version being deployable |
 | `GET` | `/admin/v1/connectors/{key}/versions/{v}/adapters/{provider}` | Provider projection preview |
 | `GET`/`POST` | `/admin/v1/deployments` | List and create deployments |

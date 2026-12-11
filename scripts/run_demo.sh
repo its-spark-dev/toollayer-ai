@@ -47,12 +47,16 @@ export TOOLLAYER_ALLOW_LOOPBACK_DESTINATIONS="true"
 export TOOLLAYER_SNAPSHOT_REFRESH_SECONDS="5"
 
 # Snapshot signing material for this run only. Generated here, held in the environment of
-# the three child processes, and gone when the script exits — so the demo exercises the
+# the publishing process, and gone when the script exits — so the demo exercises the
 # signed path (the runtime's default) without any key file existing in the repository.
 #
 # The Control Plane gets the private half; the Runtime gets the public half. Both are in this
 # shell because one script starts both services; a real deployment keeps them apart.
 eval "$("${PY_BIN}" scripts/generate_signing_key.py --key-id demo-signing-key)"
+# Only the publishing service receives the private key and the admin credential.
+# Shell variables remain available to the demo client without being inherited by children.
+export -n TOOLLAYER_SNAPSHOT_SIGNING_KEY TOOLLAYER_ADMIN_TOKEN
+
 echo "signing snapshots with ephemeral key ${TOOLLAYER_SNAPSHOT_SIGNING_KEY_ID}"
 
 mkdir -p "${LOG_DIR}" "${REPO_ROOT}/data"
@@ -79,8 +83,12 @@ trap cleanup EXIT INT TERM
 start() {
   local name="$1" module="$2" port="$3"
   echo "starting ${name} on port ${port}…"
-  "${UVICORN_BIN}" "${module}" --host 127.0.0.1 --port "${port}" --log-level warning \
-    >"${LOG_DIR}/${name}.log" 2>&1 &
+  (
+    if [[ "${name}" == "control-plane" ]]; then
+      export TOOLLAYER_SNAPSHOT_SIGNING_KEY TOOLLAYER_ADMIN_TOKEN
+    fi
+    exec "${UVICORN_BIN}" "${module}" --host 127.0.0.1 --port "${port}" --log-level warning
+  ) >"${LOG_DIR}/${name}.log" 2>&1 &
   PIDS+=("$!")
 }
 

@@ -25,7 +25,7 @@ __all__ = ["ANALYZER_VERSION", "AnalysisResult", "AnalyzedOperation", "analyze_d
 #: Bumped whenever conversion output changes for an unchanged input. Recorded on every
 #: analysis so a stored draft always says which converter produced it — otherwise a draft
 #: reviewed under old rules could be published under new ones without anyone noticing.
-ANALYZER_VERSION: Final = "toollayer-openapi-analyzer/1"
+ANALYZER_VERSION: Final = "toollayer-openapi-analyzer/2"
 
 _HTTP_METHODS: Final[frozenset[str]] = frozenset(
     {"get", "put", "post", "delete", "options", "head", "patch", "trace"}

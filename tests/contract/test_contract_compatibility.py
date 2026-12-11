@@ -305,3 +305,20 @@ class TestInternalApiShape:
             response = request()
             assert response.status_code >= 400
             validate_error_envelope(response.json())
+
+
+def test_nested_optional_arguments_round_trip_through_strict_projection() -> None:
+    from tests.factories import closed_schema, make_operation, make_tool
+
+    member = closed_schema({"id": {"type": "string"}, "note": {"type": "string"}}, ["id"])
+    matrix = {"type": "array", "items": {"type": "array", "items": member}}
+    schema = closed_schema({"body": closed_schema({"groups": matrix, "memo": {"type": "string"}})})
+    tool = make_tool(input_schema=schema, operation=make_operation())
+    projected = get_adapter("openai").project_tool(tool)["function"]["parameters"]
+    groups = projected["properties"]["body"]["properties"]["groups"]
+    assert groups["items"]["items"]["required"] == ["id", "note"]
+    emitted = {"body": {"groups": [[{"id": "one", "note": None}]], "memo": None}}
+    Draft202012Validator(projected).validate(emitted)
+    restored = normalize_provider_arguments(schema, emitted)
+    assert restored == {"body": {"groups": [[{"id": "one"}]]}}
+    Draft202012Validator(schema).validate(restored)

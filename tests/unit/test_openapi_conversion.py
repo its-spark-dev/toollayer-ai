@@ -398,3 +398,48 @@ class TestAnalysis:
             load_document(raw, filename="s.json"), base_url_override="https://internal.example.org"
         )
         assert result.base_url == "https://internal.example.org"
+
+
+def test_query_shapes_without_a_wire_encoding_are_reported_during_analysis() -> None:
+    loaded = load_document(
+        _document(
+            {
+                "/ok": {"get": _operation()},
+                "/search": {
+                    "get": _operation(
+                        parameters=[
+                            {
+                                "name": "tags",
+                                "in": "query",
+                                "schema": {"type": "array", "items": {"type": "string"}},
+                            }
+                        ]
+                    )
+                },
+            }
+        ),
+        filename="query.json",
+    )
+    result = analyze_document(loaded)
+    by_path = {op.path: op for op in result.operations}
+    assert by_path["/ok"].tool is not None
+    assert by_path["/search"].tool is None
+    assert "scalar" in by_path["/search"].diagnostics[0].message
+
+
+def test_a_query_name_with_pointer_characters_keeps_its_original_wire_name() -> None:
+    from toollayer_policy import prepare_request
+
+    tool = convert_operation(
+        path="/reports",
+        method="get",
+        path_item={},
+        operation=_operation(
+            parameters=[{"name": "filter/by~name", "in": "query", "schema": {"type": "string"}}]
+        ),
+    )
+    assert tool.operation.bindings[0].argument_pointer == "/filter~1by~0name"
+    prepared = prepare_request(
+        tool, {"filter/by~name": "billing"}, base_url="https://api.example.org"
+    )
+    assert prepared.query == (("filter/by~name", "billing"),)

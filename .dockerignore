@@ -1,10 +1,11 @@
 .git
 .venv
-node_modules
+**/node_modules
 private-notes
 data
-dist
+**/dist
 .demo-logs
+.capture-logs
 .pytest_cache
 .ruff_cache
 .mypy_cache

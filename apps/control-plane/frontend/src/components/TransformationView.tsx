@@ -33,6 +33,9 @@ const TABS: [Pane, string][] = [
 export function TransformationView({ operation, tool, projections }: Props) {
   const [pane, setPane] = useState<Pane>('compare')
 
+  const fromVersion = operation.source_operation === null
+  const input = fromVersion ? operation.tool : operation.source_operation
+
   const providerContent = useMemo(() => {
     if (pane !== 'openai' && pane !== 'anthropic') return null
     const projection = projections?.[pane]
@@ -46,7 +49,7 @@ export function TransformationView({ operation, tool, projections }: Props) {
     )
     return (
       projected ?? {
-        note: `This tool could not be projected for ${pane}.`,
+        note: `No ${pane} projection for this tool in published version ${projection.version}.`,
         diagnostics: projection.diagnostics.filter((d) => d.tool_name === tool.tool_name),
       }
     )
@@ -63,7 +66,7 @@ export function TransformationView({ operation, tool, projections }: Props) {
             className={pane === value ? 'tab tab--active' : 'tab'}
             onClick={() => setPane(value)}
           >
-            {label}
+            {value === 'source' && fromVersion ? 'Published tool' : label}
           </button>
         ))}
       </div>
@@ -71,17 +74,17 @@ export function TransformationView({ operation, tool, projections }: Props) {
       {pane === 'compare' && (
         <>
           <p className="hint">
-            The source operation on the left, and the provider-neutral tool definition generated
-            from it on the right. Conversion is deterministic: the same document always produces
-            the same tools.
+            {fromVersion
+              ? 'Compare the selected published tool with the current review.'
+              : 'Compare the source OpenAPI operation with its generated tool definition.'}
           </p>
           <div className="compare">
             <figure className="compare__pane">
               <figcaption className="compare__label">
-                <span className="compare__step">Input</span> OpenAPI operation
+                <span className="compare__step">Input</span> {fromVersion ? 'Published tool' : 'OpenAPI operation'}
               </figcaption>
               <pre className="code" data-testid="pane-source">
-                {JSON.stringify(operation.source_operation, null, 2)}
+                {JSON.stringify(input, null, 2)}
               </pre>
             </figure>
             <div className="compare__arrow" aria-hidden="true">
@@ -102,11 +105,11 @@ export function TransformationView({ operation, tool, projections }: Props) {
       {pane === 'source' && (
         <>
           <p className="hint">
-            The operation exactly as the uploaded document declares it, with same-document
-            references already resolved.
+            {fromVersion ? 'The tool definition from the selected published version.'
+              : 'The operation as declared in the uploaded document, including reference pointers.'}
           </p>
           <pre className="code code--tall" data-testid="pane-source">
-            {JSON.stringify(operation.source_operation, null, 2)}
+            {JSON.stringify(input, null, 2)}
           </pre>
         </>
       )}
@@ -126,8 +129,9 @@ export function TransformationView({ operation, tool, projections }: Props) {
       {(pane === 'openai' || pane === 'anthropic') && (
         <>
           <p className="hint">
+            {projections?.[pane] && <strong>Published version {projections[pane].version}. </strong>}
             {pane === 'openai'
-              ? 'Strict function calling requires every property to be listed as required, so optional arguments are widened to accept null. The runtime reverses that before validating against the canonical schema.'
+              ? 'Strict function calling requires every property to be listed as required, so optional arguments are widened to accept null. The adapter can remove those placeholders before validation against the canonical schema.'
               : 'This target accepts ordinary JSON Schema, so optionality survives unchanged and nothing has to be normalized.'}
           </p>
           <pre className="code code--tall" data-testid={`pane-${pane}`}>

@@ -491,3 +491,26 @@ class TestExecutionLimits:
         assert limits.connect_timeout_seconds > 0
         assert limits.read_timeout_seconds > 0
         assert limits.max_response_bytes > 0
+
+
+def test_optional_json_body_distinguishes_omission_empty_object_and_null_field() -> None:
+    tool = _tool(
+        input_schema=closed_schema({"body": closed_schema({"note": {"type": ["string", "null"]}})}),
+        operation=make_operation(
+            method="POST",
+            bindings=(
+                ArgumentBinding(argument_pointer="/body/note", target="body", target_name="/note"),
+            ),
+            request_body_media_type="application/json",
+        ),
+    )
+    for arguments, expected in [
+        ({}, None),
+        ({"body": {}}, b"{}"),
+        ({"body": {"note": None}}, b'{"note":null}'),
+    ]:
+        prepared = prepare_request(
+            tool, validate_arguments(tool, arguments), base_url="https://api.example.org"
+        )
+        assert prepared.body == expected
+        assert prepared.content_type == (None if expected is None else "application/json")

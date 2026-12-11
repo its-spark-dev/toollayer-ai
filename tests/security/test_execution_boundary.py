@@ -129,13 +129,15 @@ class TestArgumentInjection:
         assert "%2F" in outbound.sent[-1].url
 
     def test_a_rejected_argument_is_never_echoed_back(self, orchestrator) -> None:
-        secret = "sk-live-51H8xQ2eZvKYlo2C"
+        rejected_value = "synthetic input for the redaction test"
         with pytest.raises(ToolLayerError) as caught:
             orchestrator.execute_tool(
-                tool_name="list_support_tickets", arguments={"team_id": {"x": secret}}, caller=AGENT
+                tool_name="list_support_tickets",
+                arguments={"team_id": {"x": rejected_value}},
+                caller=AGENT,
             )
         body = str(caught.value) + str([detail.message for detail in caught.value.details])
-        assert secret not in body
+        assert rejected_value not in body
 
 
 class TestPromptAndToolInjection:

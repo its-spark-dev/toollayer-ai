@@ -12,7 +12,6 @@ import { ApiError, ControlPlaneClient, defaultConfig } from './api/client'
 import type {
   AdapterProjection,
   ConnectorSummary,
-  DeploymentSummary,
   Draft,
   ReviewUpdate,
   SnapshotSummary,
@@ -55,12 +54,14 @@ export default function App() {
   const [connectors, setConnectors] = useState<ConnectorSummary[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [versions, setVersions] = useState<VersionSummary[]>([])
-  const [deployments, setDeployments] = useState<DeploymentSummary[]>([])
+  const [versionToDeploy, setVersionToDeploy] = useState('')
   const [snapshots, setSnapshots] = useState<SnapshotSummary[]>([])
   const [projections, setProjections] = useState<Record<string, AdapterProjection>>({})
-  const [publishedDocument, setPublishedDocument] = useState<Record<string, unknown> | null>(null)
+  const [baseProjections, setBaseProjections] = useState<Record<string, AdapterProjection>>({})
+  const [servedTools, setServedTools] = useState<ToolDefinition[]>([])
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [document, setDocument] = useState(SAMPLE_SPEC)
+  const [baseUrl, setBaseUrl] = useState<string>(import.meta.env.VITE_DEMO_API_URL ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -95,45 +96,51 @@ export default function App() {
     setConnectors(await client.listConnectors())
   }, [client])
 
+  const readProjections = useCallback(async (version: string) => {
+    const formats = await Promise.all(
+      ['openai', 'anthropic'].map((provider) =>
+        client.getAdapterProjection(CONNECTOR_KEY, version, provider)),
+    )
+    return Object.fromEntries(formats.map((format) => [format.provider, format]))
+  }, [client])
 
   const loadVersions = useCallback(async () => {
     const list = await client.listVersions(CONNECTOR_KEY)
     setVersions(list)
+    const enabled = list.filter((version) => !version.disabled)
+    setVersionToDeploy((current) =>
+      enabled.some((version) => version.version === current) ? current : enabled.at(-1)?.version ?? '',
+    )
     const latest = list.at(-1)
-    if (latest) {
-      const stored = await client.getVersion(CONNECTOR_KEY, latest.version)
-      setPublishedDocument(stored.document)
-      const entries = await Promise.all(
-        ['openai', 'anthropic'].map(async (provider) => {
-          const projection = await client.getAdapterProjection(
-            CONNECTOR_KEY,
-            latest.version,
-            provider,
-          )
-          return [provider, projection] as const
-        }),
-      )
-      setProjections(Object.fromEntries(entries))
-    }
+    setProjections(latest ? await readProjections(latest.version) : {})
+  }, [client, readProjections])
+
+  const loadSnapshots = useCallback(async () => {
+    const list = await client.listSnapshots(DEPLOYMENT_KEY)
+    const active = list.find((snapshot) => snapshot.active)
+    const snapshot = active ? await client.getSnapshot(DEPLOYMENT_KEY, active.revision) : null
+    setSnapshots(list)
+    setServedTools(snapshot?.document.connectors.flatMap((connector) => connector.tools) ?? [])
   }, [client])
 
-  // Load what already exists on mount. Without this the Publish and Deploy stages look empty
-  // until the current session happens to publish something — which is wrong for anyone opening
-  // the console against a Control Plane that has been used before.
   useEffect(() => {
     void run(async () => {
-      await refreshConnectors()
-      const published = await client.listVersions(CONNECTOR_KEY).catch(() => [])
-      if (published.length > 0) {
-        await loadVersions()
+      const registered = await client.listConnectors()
+      setConnectors(registered)
+      const connector = registered.find((entry) => entry.connector_key === CONNECTOR_KEY)
+      if (connector?.has_draft) {
+        const saved = await client.getDraft(CONNECTOR_KEY)
+        setDraft(saved)
+        setSelectedKey(mostIllustrative(saved))
+        if (saved.analysis.base_version) {
+          setBaseProjections(await readProjections(saved.analysis.base_version))
+        }
       }
-      const existing = await client.listDeployments().catch(() => [])
-      setDeployments(existing)
-      if (existing.some((entry) => entry.deployment_key === DEPLOYMENT_KEY)) {
-        setSnapshots(await client.listSnapshots(DEPLOYMENT_KEY).catch(() => []))
-      }
+      if (connector?.latest_version) await loadVersions()
+      const existing = await client.listDeployments()
+      if (existing.some((entry) => entry.deployment_key === DEPLOYMENT_KEY)) await loadSnapshots()
     })
-  }, [run, refreshConnectors, client, loadVersions])
+  }, [run, client, loadVersions, loadSnapshots, readProjections])
 
   const register = () =>
     run(async () => {
@@ -141,6 +148,7 @@ export default function App() {
         connector_key: CONNECTOR_KEY,
         document,
         document_filename: 'support-api.openapi.yaml',
+        base_url: baseUrl.trim() || undefined,
       })
       setDraft(created)
       setSelectedKey(mostIllustrative(created))
@@ -151,11 +159,23 @@ export default function App() {
       await refreshConnectors()
     })
 
+  const openVersionDraft = (version: string) =>
+    run(async () => {
+      const created = await client.openVersionDraft(CONNECTOR_KEY, version)
+      setDraft(created)
+      setSelectedKey(mostIllustrative(created))
+      setStage('review')
+      setBaseProjections({})
+      setNotice(`Opened a review from published version ${version}.`)
+      setBaseProjections(await readProjections(version))
+      await refreshConnectors()
+    })
+
   const applyReview = (update: ReviewUpdate) =>
     run(async () => {
       if (!draft) return
       // The revision the console read is sent back. If someone else changed the draft in
-      // between, the server rejects rather than merging, and the console reloads.
+      // between, the server rejects rather than merging, and returns a revision conflict.
       setDraft(await client.updateDraft(CONNECTOR_KEY, draft.revision, [update]))
     })
 
@@ -164,6 +184,7 @@ export default function App() {
       if (!draft) return
       const published = await client.publish(CONNECTOR_KEY, draft.revision, draft.proposed_version)
       setDraft(null)
+      setVersionToDeploy(published.version)
       setNotice(
         `Published ${published.version} with ${published.tool_count} tools — digest ${published.document_digest.slice(0, 23)}…`,
       )
@@ -174,8 +195,7 @@ export default function App() {
 
   const deploy = () =>
     run(async () => {
-      const latest = versions.at(-1)
-      if (!latest) throw new Error('publish a version first')
+      if (!versionToDeploy) throw new Error('Choose a published version first.')
       const existing = await client.listDeployments()
       if (!existing.some((entry) => entry.deployment_key === DEPLOYMENT_KEY)) {
         await client.createDeployment({
@@ -184,13 +204,12 @@ export default function App() {
         })
       }
       const snapshot = await client.createSnapshot(DEPLOYMENT_KEY, [
-        { connector_key: CONNECTOR_KEY, version: latest.version },
+        { connector_key: CONNECTOR_KEY, version: versionToDeploy },
       ])
       setNotice(
         `Snapshot revision ${snapshot.revision} pins ${snapshot.connector_count} connector and ${snapshot.tool_count} tools.`,
       )
-      setDeployments(await client.listDeployments())
-      setSnapshots(await client.listSnapshots(DEPLOYMENT_KEY))
+      await loadSnapshots()
       setStage('deploy')
     })
 
@@ -199,28 +218,14 @@ export default function App() {
     (entry) => entry.operation_key === selectedKey,
   )
 
-  // What the active snapshot actually contains, read back from the published documents rather
-  // than from what the console believes it sent. This is the same set the Runtime will serve.
-  const servedTools = useMemo(() => {
-    const latest = versions.at(-1)
-    if (!latest || !publishedDocument) return []
-    const tools = (publishedDocument.tools ?? []) as ToolDefinition[]
-    return tools.map((tool) => ({
-      tool_name: tool.tool_name,
-      description: tool.description,
-      effect_class: tool.policy.effect_class,
-      requires_confirmation: tool.policy.requires_confirmation,
-      restricted: tool.policy.access.access_mode === 'restricted',
-      allowed_roles: tool.policy.access.allowed_roles,
-    }))
-  }, [versions, publishedDocument])
+  const activeSnapshot = snapshots.find((snapshot) => snapshot.active)
 
   return (
     <div className="app">
       <header className="app__header">
         <div>
           <h1>ToolLayer AI</h1>
-          <p className="tagline">Build once. Orchestrate anywhere.</p>
+          <p className="tagline">Tool Control Plane</p>
         </div>
         <nav className="stages" aria-label="Pipeline stage">
           {(
@@ -270,6 +275,15 @@ export default function App() {
               onChange={(event) => setDocument(event.target.value)}
               aria-label="OpenAPI document"
             />
+            <label className="field">
+              <span className="field__label">Runtime base URL override (optional)</span>
+              <input
+                type="url"
+                value={baseUrl}
+                placeholder="Use the URL from the specification"
+                onChange={(event) => setBaseUrl(event.target.value)}
+              />
+            </label>
             <button className="primary" onClick={register} disabled={busy}>
               {busy ? 'Analyzing…' : 'Analyze document'}
             </button>
@@ -287,12 +301,13 @@ export default function App() {
           </section>
         )}
 
+        {stage === 'review' && !draft && !busy && <p>Analyze a document or open a draft from Published versions.</p>}
         {stage === 'review' && draft && (
           <section className="panel panel--split">
             <div className="panel__left">
               <h2>Review the proposal</h2>
               <p className="hint">
-                Draft revision {draft.revision} · analyzer {draft.analyzer_version} · source{' '}
+                Draft revision {draft.revision}{draft.analysis.base_version && ` from version ${draft.analysis.base_version}`} · analyzer {draft.analyzer_version} · source{' '}
                 <code>{draft.source.digest.slice(0, 20)}…</code>
               </p>
               {!draft.readiness.ready && (
@@ -331,8 +346,17 @@ export default function App() {
               {selected?.tool && selectedReview ? (
                 <TransformationView
                   operation={selected}
-                  tool={{ ...selected.tool, description: selectedReview.description }}
-                  projections={projections}
+                  tool={{
+                    ...selected.tool,
+                    description: selectedReview.description,
+                    provenance: { ...selected.tool.provenance, description_origin: selectedReview.description_origin },
+                    policy: {
+                      effect_class: selectedReview.effect_class,
+                      requires_confirmation: selectedReview.requires_confirmation,
+                      access: { access_mode: selectedReview.access_mode, allowed_roles: selectedReview.allowed_roles },
+                    },
+                  }}
+                  projections={draft.analysis.base_version ? baseProjections : projections}
                 />
               ) : (
                 <p className="hint">Select an operation to see its transformation.</p>
@@ -348,7 +372,11 @@ export default function App() {
               A published version is immutable. Changing it means publishing a new version; the
               digest below covers the entire document, so a consumer can verify what it received.
             </p>
-            <button onClick={() => run(loadVersions)} disabled={busy}>
+            <button onClick={() => run(async () => {
+              const registered = await client.listConnectors()
+              setConnectors(registered)
+              if (registered.some((entry) => entry.connector_key === CONNECTOR_KEY)) await loadVersions()
+            })} disabled={busy}>
               Refresh
             </button>
             <table className="table">
@@ -359,6 +387,7 @@ export default function App() {
                   <th>Digest</th>
                   <th>Published</th>
                   <th>State</th>
+                  <th>Review</th>
                 </tr>
               </thead>
               <tbody>
@@ -373,12 +402,38 @@ export default function App() {
                     </td>
                     <td>{version.published_at}</td>
                     <td>{version.disabled ? 'disabled' : 'published'}</td>
+                    <td>
+                      <button disabled={busy || !!draft} onClick={() => openVersionDraft(version.version)}>
+                        Open review draft
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {versions.length === 0 && <p className="hint">Nothing published yet.</p>}
-            <button className="primary" onClick={deploy} disabled={busy || versions.length === 0}>
+            {Object.values(projections).map((projection) => (
+              <details key={projection.provider}>
+                <summary>
+                  {projection.provider} tool definitions · {projection.version}
+                </summary>
+                <pre className="code">{JSON.stringify(projection.tools, null, 2)}</pre>
+                {projection.diagnostics.map((issue) => (
+                  <p key={issue.tool_name}>{issue.tool_name} · {issue.message}</p>
+                ))}
+              </details>
+            ))}
+            {versions.length > 1 && (
+              <label className="field">
+                <span className="field__label">Version to deploy</span>
+                <select value={versionToDeploy} onChange={(event) => setVersionToDeploy(event.target.value)}>
+                  {versions.filter((version) => !version.disabled).map((version) => (
+                    <option key={version.version} value={version.version}>{version.version}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button className="primary" onClick={deploy} disabled={busy || !versionToDeploy}>
               Create a deployment snapshot
             </button>
           </section>
@@ -421,10 +476,10 @@ export default function App() {
                 ))}
               </tbody>
             </table>
-            {deployments.length > 0 && (
+            {activeSnapshot && (
               <p className="hint">
-                Deployment <code>{DEPLOYMENT_KEY}</code> is serving revision{' '}
-                {deployments[0]?.active_revision ?? '—'}.
+                Deployment <code>{DEPLOYMENT_KEY}</code> has active revision{' '}
+                {activeSnapshot.revision}.
               </p>
             )}
 
@@ -439,15 +494,15 @@ export default function App() {
                   {servedTools.map((tool) => (
                     <li key={tool.tool_name} className="served__item">
                       <code className="tool-name">{tool.tool_name}</code>
-                      <span className={`badge badge--${tool.effect_class}`}>
-                        {tool.effect_class}
+                      <span className={`badge badge--${tool.policy.effect_class}`}>
+                        {tool.policy.effect_class}
                       </span>
-                      {tool.restricted && (
+                      {tool.policy.access.access_mode === 'restricted' && (
                         <span className="badge badge--locked">
-                          {tool.allowed_roles.join(', ')}
+                          {tool.policy.access.allowed_roles.join(', ')}
                         </span>
                       )}
-                      {tool.requires_confirmation && (
+                      {tool.policy.requires_confirmation && (
                         <span className="badge badge--confirm">confirmation</span>
                       )}
                       <span className="served__desc">{tool.description}</span>

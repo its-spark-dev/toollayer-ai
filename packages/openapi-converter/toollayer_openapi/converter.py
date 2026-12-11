@@ -116,6 +116,11 @@ def convert_operation(
                 "the flat argument object cannot represent both"
             )
         schema = convert_schema(parameter.schema, pointer=f"/parameters/{parameter.name}")
+        if schema["type"] not in ("string", "number", "integer", "boolean"):
+            raise UnsupportedFeatureError(
+                f"the {parameter.location} parameter {parameter.name!r} needs a non-null "
+                "scalar type for the runtime's URL encoding"
+            )
         if parameter.description:
             schema.setdefault("description", parameter.description)
         properties[parameter.name] = schema

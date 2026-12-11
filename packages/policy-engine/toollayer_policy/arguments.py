@@ -106,11 +106,15 @@ def prepare_request(
     query: list[tuple[str, str]] = []
     headers: list[tuple[str, str]] = []
     body: dict[str, Any] = {}
-    has_body = False
+    # Converted JSON bodies use a named object with one binding per field. An explicit
+    # empty object is still a payload even when none of those fields was supplied.
+    has_body = tool.operation.request_body_media_type is not None and isinstance(
+        arguments.get("body"), dict
+    )
 
     for binding in tool.operation.bindings:
         present, value = _read_pointer(arguments, binding.argument_pointer)
-        if not present or value is None:
+        if not present or (value is None and binding.target != "body"):
             # An absent optional argument contributes nothing. It is not sent as an empty
             # string, because "" and "not provided" mean different things to most APIs.
             continue

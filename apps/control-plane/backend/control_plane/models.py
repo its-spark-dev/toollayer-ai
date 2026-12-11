@@ -101,6 +101,10 @@ class ConnectorDraft(Base):
     #: mismatch is rejected — so two reviewers editing the same draft cannot silently
     #: overwrite each other.
     revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    __mapper_args__ = {  # noqa: RUF012 -- SQLAlchemy declarative mapper configuration.
+        "version_id_col": revision,
+        "version_id_generator": False,
+    }
 
     proposed_version: Mapped[str] = mapped_column(String(64), nullable=False)
     base_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
