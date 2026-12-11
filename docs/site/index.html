@@ -326,10 +326,14 @@
         <h1>ToolLayer AI</h1>
         <p class="tagline">OpenAPI tool control plane and reference runtime</p>
         <p class="lede">
-          During my internship I implemented versioned connector publication and a review workflow
-          for changing access after the original API specification was unavailable. I rebuilt
-          that workflow here with an invented support desk. Tickets represent customer requests; agents and leads are example caller roles. Watch when a published permission
-          change actually takes effect for a caller.
+          During my internship I converted OpenAPI operations into tools a language model can call.
+          I built the workflow administrators used to review access and publish a version, and
+          worked on the middleware that enforced the deployed version’s permissions on each call.
+        </p>
+        <p class="lede">
+          ToolLayer AI is my public reconstruction of that workflow. It shows how an administrator
+          can revise one tool’s permissions after publication and choose when the change reaches
+          a running deployment.
         </p>
         <div class="actions">
           <a class="button primary" href="#walkthrough">Watch the 22-second rollout</a>
@@ -352,7 +356,7 @@
       <div class="wrap">
         <h2>Publishing and applying a permission change</h2>
         <p class="sub">
-          The reviewer opens a draft from version 0.1.0 and restricts ticket lookup to support leads.
+          This demo uses a synthetic support API to illustrate the rollout. The reviewer opens a draft from version 0.1.0 and restricts ticket lookup to support leads.
           After 0.2.0 is published, the agent can still read the ticket. Watch the runtime response
           change from HTTP 200 to HTTP 403 when the new deployment snapshot is applied.
           The captions report calls to the running runtime during capture.
