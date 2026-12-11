@@ -1,93 +1,39 @@
-# Case study: ToolLayer AI
+# ToolLayer AI case study
 
-## Internship context and public implementation
+## My role
 
-During my internship I implemented OpenAPI conversion, persisted connector reviews, and
-publication of versioned tool definitions. On the middleware side I worked on loading those
-versions and enforcing per-tool access during discovery and execution. I also worked on
-preserving optional arguments when projecting tools into a strict provider schema.
+During my internship, I implemented OpenAPI-to-tool conversion, persisted connector reviews,
+and built versioned publication for approved tool definitions. In the middleware, I worked on
+loading the selected version and checking who could discover and execute each tool.
 
-### Changing access to a published tool
+I built the workflow for an administrator to inspect a published tool’s access rule and open a
+new review from that version. The administrator could revise access even when the original
+OpenAPI specification was unavailable. My regression tests checked that a permission-only edit
+preserved the tool definition and the other tools’ access rules.
 
-During my internship, an administrator looking at a published tool could see what it did,
-but the screen did not show who could call it. Publication had already consumed the review
-draft. Even if the administrator knew which permission needed changing, there was no way to
-start that review from the published version.
+## Why publication and deployment are separate
 
-I added the access rule to the published-tool screen and connected it to a new review
-workflow. The administrator could choose a published version, open a draft based on it,
-change who could call one tool, and publish the result. This worked even when the original
-OpenAPI document was unavailable. I added regression tests for the part that mattered most:
-a permission-only edit preserved the tool's definition and the other tools' access rules.
-The running deployment kept its current policy until an administrator selected the new version.
+Publishing records what an administrator approved as an immutable connector version. Deploying
+selects which approved version a runtime should serve. Keeping those decisions separate lets an
+administrator prepare and inspect a permission change while callers continue using the current
+policy. A deployment snapshot identifies the versions in effect, so an operator can trace a
+caller’s result back to the policy the runtime loaded.
 
-### How the public demo illustrates the decision
+## How I verified the decision
 
-In the public console, **Published versions → Open review draft** opens the selected contract
-for review. It contains the tools that were actually published, with their reviewed definitions
-and access rules. Operations excluded before publication stay out of the new draft.
+I reproduced the workflow with a synthetic support API in the public project. The end-to-end
+test opens a review from deployed version `0.1.0` without resending the original specification,
+restricts one lookup tool to leads, and publishes `0.1.1`. It compares both versions to check
+that only the target tool’s access rule changed.
 
-The rollout test starts with version `0.1.0` deployed. It opens a draft from that version
-without sending the OpenAPI specification, restricts ticket lookup to support leads, and
-publishes `0.1.1`. It compares both contracts and verifies that only the lookup tool’s access
-changed among the tools. Even after a runtime refresh, an agent can still read ticket
-`TKT-1001` under the original snapshot (HTTP 200). After the administrator selects `0.1.1`
-and the runtime loads the new snapshot, the same lookup returns HTTP 403 before reaching the
-support API. A lead can still read the ticket (HTTP 200). Run
-`.venv/bin/pytest -q tests/e2e/test_permission_rollout.py` after project setup.
-[End-to-end rollout test](../tests/e2e/test_permission_rollout.py) · [Console recording](assets/control-plane-walkthrough.webm)
+| Step | Same agent, same ticket lookup | Evidence |
+|---|---|---|
+| `0.1.0` is active | HTTP 200 | The agent can use the original lookup tool. |
+| `0.1.1` is published and the runtime refreshes | HTTP 200 | The active snapshot ID and digest stay the same. |
+| The runtime loads the snapshot selecting `0.1.1` | HTTP 403 | The lookup is blocked before reaching the support API. A lead still receives HTTP 200. |
 
-The architecture, tests, and results below describe that public implementation.
-
-Follow one decision through the system. The sample spec exposes a ticket-status operation.
-The reviewer restricts it to support leads, then publishes a version and pins it in a signed
-snapshot. A support agent can still name that tool directly, so the runtime checks the caller
-again before sending any HTTP request. The same demo shows a confirmed write from a lead
-succeeding. Of the six operations analyzed, five are published. The lead can discover all
-five, while the agent sees four. These counts come from the synthetic scenario and can be
-reproduced with `make demo`. [Demo scenario](../scripts/demo.py) · [End-to-end assertions](../tests/e2e/test_full_demo_flow.py)
-
-## Problem
-
-An AI application that can only talk is of limited use. The value appears when it can *do*
-something — read a ticket, assign it, change its status — which means calling real APIs.
-
-Doing that safely is harder than it looks, because the thing deciding which API to call is a
-language model, and a language model is a component that produces plausible output, not correct
-output. Three problems arrive together:
-
-1. **Definition.** Someone has to decide what a model may call, with what arguments, against
-   which service. Doing that by hand per API does not scale; doing it automatically without
-   review means nobody ever looked at what got exposed.
-2. **Trust.** The model's proposal is untrusted input. So is the response that comes back.
-3. **Change.** Tools change. A runtime needs to know exactly what it is running, and needs that
-   answer to still be true five minutes later.
-
-## Initial approach, and why it does not hold
-
-The obvious first version: parse the OpenAPI document at startup, hand every operation to the
-model as a function, execute whatever it calls.
-
-It works for a demo and fails as soon as it matters:
-
-- Every operation is exposed, including the destructive ones, to every caller.
-- Nobody reviewed the descriptions the model reads, so its choices depend on prose the API
-  author wrote for humans.
-- A changed specification changes the tools with no version, no diff, and no approval.
-- "What was it running when that happened?" has no answer.
-- The model's arguments go straight into a URL.
-
-Each of those is a governance gap, and none is fixed by a better prompt.
-
-## The scalability limitation, precisely
-
-The failure is not effort per API — it is that **there is no artifact**. Configuration lives in
-a running process, derived on the fly from a document that can change. Nothing can be reviewed,
-versioned, verified, or rolled back, because there is nothing to review, version, verify, or
-roll back.
-
-That reframes the problem. It is not "convert OpenAPI to tools". It is "produce a governed,
-versioned, verifiable artifact, and make the runtime serve only that".
+[End-to-end test](../tests/e2e/test_permission_rollout.py) ·
+[22-second console recording](https://its-spark-dev.github.io/toollayer-ai/#walkthrough)
 
 ## Architecture
 
