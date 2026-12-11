@@ -57,6 +57,31 @@ the model must emit `NO_TOOL` without a call. Truncated responses fail. The eval
 proposals without executing them. Live HTTP execution and write authorization are exercised by
 the separate deployment demo.
 
+## Held-out comparison
+
+I committed [16 new English and Korean requests and their expected answers](holdout.jsonl)
+before inference. Both prompts ran once per request with the same local Qwen3-4B weights,
+role-filtered tools, decoding settings and scorer used above. Only the requests changed.
+These hand-written cases cover the same five tools. Their size and shared domain limit generalization.
+
+| Measure | Baseline | Explicit |
+|---|---:|---:|
+| Correct tool on actionable requests | 11/12 | 12/12 |
+| Correct tool and exact normalized arguments | 10/12 | 9/12 |
+| Correct abstention | 2/4 | 2/4 |
+| Exact outcome across all requests | 12/16 | 11/16 |
+
+H05 accounts for the net loss in exact outcomes. Asked for one ticket from team-platform
+at any priority, the baseline supplied the team and limit. The explicit prompt also filtered
+for open, low-priority tickets. H04 uses a Korean completion phrase that could plausibly mean
+closed or resolved. Both proposed closed against the frozen resolved label, so that item's
+interpretation affects absolute accuracy equally. No labels were changed after inference.
+
+[Baseline responses](holdout-baseline.json) · [Explicit responses](holdout-explicit.json)
+
+To repeat inference, add `--cases evals/tool-calling/holdout.jsonl` to each live command
+below. To verify a saved run, pass the same option with `--replay` and its response file.
+
 ## Verify the scores without a model
 
 After `make setup`, the following commands rescore the saved responses against the case file,
