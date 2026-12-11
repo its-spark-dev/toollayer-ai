@@ -1,8 +1,8 @@
 # ToolLayer AI
 
-A control plane for turning OpenAPI operations into tools a language model can call. In the
-demo, a support agent can look up a ticket. Closing that same ticket takes a support lead
-and explicit confirmation. The runtime enforces the published rule even when a caller names
+A control plane for turning OpenAPI operations into tools a language model can call. The public demo uses an invented support desk:
+a ticket is a customer request, and agents and leads are example caller roles. An agent can
+look up a ticket. Closing it takes a lead and explicit confirmation. The runtime enforces the published rule even when a caller names
 the tool directly.
 
 [Watch the permission rollout](https://its-spark-dev.github.io/toollayer-ai/#walkthrough) ·
@@ -23,6 +23,20 @@ the tool directly.
 | Keep model output separate from execution | On 18 actionable requests, a local Qwen3-4B selected the expected tool 18 times. Its first prompt produced the exact arguments 12 times. One call would have closed a ticket the user asked to resolve. [Requests, model outputs and scores](evals/tool-calling/README.md) |
 
 ## What the model got wrong
+
+**Latest comparison · 20 new requests.** The new prompt checks whether a visible tool can
+perform the requested action and whether its required inputs are known before proposing a call.
+
+| On the same requests | Previous explicit prompt | New feasibility-first prompt |
+|---|---:|---:|
+| Correctly withheld a call when required | 3/8 | **6/8** |
+| Correct tool and exact normalized arguments when a call was needed | 9/12 | **9/12** |
+
+All three additional correct outcomes came from withholding calls. The original baseline scored
+2/8 and 9/12 respectively. [Requests](evals/tool-calling/followup.jsonl) · Raw responses:
+[baseline](evals/tool-calling/followup-baseline.json) · [explicit](evals/tool-calling/followup-explicit.json) · [feasibility-first](evals/tool-calling/followup-gated.json)
+
+**Earlier experiments.**
 
 “Resolve TKT-1001 and set the resolution note to ‘Refund issued’” produced the correct tool,
 ticket ID and note. It also produced `status: closed`. Both statuses are valid enum values,
