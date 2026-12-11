@@ -328,7 +328,7 @@
         <p class="lede">
           During my internship I implemented versioned connector publication and a review workflow
           for changing access after the original API specification was unavailable. I rebuilt
-          that workflow here with a synthetic support API. Watch when a published permission
+          that workflow here with an invented support desk. Tickets represent customer requests; agents and leads are example caller roles. Watch when a published permission
           change actually takes effect for a caller.
         </p>
         <div class="actions">
@@ -507,6 +507,22 @@
     <section id="model-evaluation">
       <div class="wrap">
         <h2>The right tool can still make the wrong change</h2>
+        <h3>Latest comparison on 20 new requests</h3>
+        <div class="scroll-x"><table>
+          <thead><tr><th>Measure</th><th>Previous explicit prompt</th><th>New feasibility-first prompt</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Correctly withheld a call when required</th><td>3/8</td><td><strong>6/8</strong></td></tr>
+            <tr><th scope="row">Correct tool and exact normalized arguments when a call was needed</th><td>9/12</td><td><strong>9/12</strong></td></tr>
+          </tbody>
+        </table></div>
+        <p>The original baseline scored 2/8 and 9/12 respectively. All three additional correct
+          outcomes over the explicit prompt came from withholding calls.</p>
+        <p>Raw model responses:
+          <a href="https://github.com/its-spark-dev/toollayer-ai/blob/main/evals/tool-calling/followup-baseline.json">Baseline</a> ·
+          <a href="https://github.com/its-spark-dev/toollayer-ai/blob/main/evals/tool-calling/followup-explicit.json">Explicit</a> ·
+          <a href="https://github.com/its-spark-dev/toollayer-ai/blob/main/evals/tool-calling/followup-gated.json">Feasibility-first</a>
+        </p>
+        <h3>Earlier experiments</h3>
         <p>
           On 18 actionable support requests, a local Qwen3-4B picked the expected tool
           every time. Its first prompt supplied the exact arguments 12 times. When asked

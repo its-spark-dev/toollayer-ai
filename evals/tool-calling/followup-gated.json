@@ -1,0 +1,692 @@
+{
+  "case_sha256": "094b9882eee8cef09a7852474d829d75dd8e009a34acec43b9a05f3ddeeee8c8",
+  "instructions": "gated",
+  "system_prompt": "You handle support requests. Propose exactly one available tool call when its required inputs are known. Use only arguments supported by the request. If no available tool can satisfy the request or required information is missing, respond with exactly NO_TOOL and do not call a tool. First check feasibility before writing arguments. Does one visible tool perform the requested action itself? Reading a record, assigning an owner, or writing a note cannot substitute for a different requested action. If no exact action is available, stop with NO_TOOL. Next check every required input with a non-nullable type: the request must identify its actual value. Never use examples, placeholders, or null for a missing identifier; stop with NO_TOOL instead. Finally, for each optional field, ask what words require this specific value. Without that evidence use null. Any priority or any status means no restriction on that field. Context explaining an action is not text to save in a note. Keep resolved and closed distinct; if the required target is ambiguous, respond NO_TOOL. Output only the decision.",
+  "temperature": 0,
+  "seed": 42,
+  "max_tokens": 256,
+  "catalogs": {
+    "support-agent": [
+      {
+        "type": "function",
+        "function": {
+          "name": "list_support_team_members",
+          "description": "Return the people on a team, optionally narrowed to those currently available. Use this before assigning a ticket to find a suitable assignee.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the team, for example team-billing."
+              },
+              "available_only": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "When true, return only members who are currently available."
+              }
+            },
+            "required": [
+              "team_id",
+              "available_only"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "list_support_tickets",
+          "description": "Search the support queue. Every filter is optional; combining filters narrows the result. Use this to answer questions about which tickets are open, urgent, unassigned, or owned by a particular team.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The workflow state of a ticket.",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "waiting_on_customer",
+                  "resolved",
+                  "closed",
+                  null
+                ]
+              },
+              "priority": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "How urgent the ticket is.",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "urgent",
+                  null
+                ]
+              },
+              "team_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64,
+                "description": "Return only tickets owned by this team."
+              },
+              "assignee_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64,
+                "description": "Return only tickets currently assigned to this team member."
+              },
+              "unassigned_only": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "When true, return only tickets that have no assignee."
+              },
+              "limit": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": 20,
+                "maximum": 100,
+                "minimum": 1,
+                "description": "Maximum number of tickets to return."
+              }
+            },
+            "required": [
+              "status",
+              "priority",
+              "team_id",
+              "assignee_id",
+              "unassigned_only",
+              "limit"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "get_support_ticket",
+          "description": "Return the full detail of a single ticket, including its message body.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the ticket, for example TKT-1001."
+              }
+            },
+            "required": [
+              "ticket_id"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "assign_support_ticket",
+          "description": "Hand a ticket to a specific team member. The assignee must belong to the team that owns the ticket. Assigning an open ticket also moves it to in_progress.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the ticket to assign."
+              },
+              "body": {
+                "type": "object",
+                "properties": {
+                  "assignee_id": {
+                    "type": "string",
+                    "description": "The identifier of the team member who should own the ticket.",
+                    "maxLength": 64
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "An optional handover note recorded with the assignment.",
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "assignee_id",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "ticket_id",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      }
+    ],
+    "support-lead": [
+      {
+        "type": "function",
+        "function": {
+          "name": "list_support_team_members",
+          "description": "Return the people on a team, optionally narrowed to those currently available. Use this before assigning a ticket to find a suitable assignee.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "team_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the team, for example team-billing."
+              },
+              "available_only": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "When true, return only members who are currently available."
+              }
+            },
+            "required": [
+              "team_id",
+              "available_only"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "list_support_tickets",
+          "description": "Search the support queue. Every filter is optional; combining filters narrows the result. Use this to answer questions about which tickets are open, urgent, unassigned, or owned by a particular team.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The workflow state of a ticket.",
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "waiting_on_customer",
+                  "resolved",
+                  "closed",
+                  null
+                ]
+              },
+              "priority": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "How urgent the ticket is.",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "urgent",
+                  null
+                ]
+              },
+              "team_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64,
+                "description": "Return only tickets owned by this team."
+              },
+              "assignee_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 64,
+                "description": "Return only tickets currently assigned to this team member."
+              },
+              "unassigned_only": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "When true, return only tickets that have no assignee."
+              },
+              "limit": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": 20,
+                "maximum": 100,
+                "minimum": 1,
+                "description": "Maximum number of tickets to return."
+              }
+            },
+            "required": [
+              "status",
+              "priority",
+              "team_id",
+              "assignee_id",
+              "unassigned_only",
+              "limit"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "get_support_ticket",
+          "description": "Return the full detail of a single ticket, including its message body.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the ticket, for example TKT-1001."
+              }
+            },
+            "required": [
+              "ticket_id"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "assign_support_ticket",
+          "description": "Hand a ticket to a specific team member. The assignee must belong to the team that owns the ticket. Assigning an open ticket also moves it to in_progress.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the ticket to assign."
+              },
+              "body": {
+                "type": "object",
+                "properties": {
+                  "assignee_id": {
+                    "type": "string",
+                    "description": "The identifier of the team member who should own the ticket.",
+                    "maxLength": 64
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "An optional handover note recorded with the assignment.",
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "assignee_id",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "ticket_id",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "change_support_ticket_status",
+          "description": "Move a ticket to a new status. Not every transition is allowed; a closed ticket must be reopened through resolved. This operation changes customer-visible state.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "ticket_id": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "The identifier of the ticket to update."
+              },
+              "body": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "description": "The status the ticket should move to.",
+                    "enum": [
+                      "open",
+                      "in_progress",
+                      "waiting_on_customer",
+                      "resolved",
+                      "closed"
+                    ]
+                  },
+                  "resolution_note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "An optional note explaining the change.",
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "status",
+                  "resolution_note"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "ticket_id",
+              "body"
+            ],
+            "additionalProperties": false
+          },
+          "strict": true
+        }
+      }
+    ]
+  },
+  "cases": 20,
+  "responses_with_calls": 14,
+  "projected_schema_valid": 9,
+  "selection_correct": 18,
+  "expected_calls": 12,
+  "correct_tool": 12,
+  "correct_tool_and_arguments": 9,
+  "expected_abstentions": 8,
+  "correct_abstentions": 6,
+  "exact": 15,
+  "results": [
+    {
+      "id": "F01",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_tickets",
+          "arguments": "{\"unassigned_only\": true, \"limit\": 3}"
+        }
+      ],
+      "projected_schema_valid": false,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F02",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_tickets",
+          "arguments": "{\"team_id\": \"agent-chandra\", \"unassigned_only\": false}"
+        }
+      ],
+      "projected_schema_valid": false,
+      "selection_correct": true,
+      "exact": false
+    },
+    {
+      "id": "F03",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_tickets",
+          "arguments": "{\"status\": \"closed\", \"limit\": 6}"
+        }
+      ],
+      "projected_schema_valid": false,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F04",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_tickets",
+          "arguments": "{\"status\": \"resolved\", \"team_id\": \"team-onboarding\"}"
+        }
+      ],
+      "projected_schema_valid": false,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F05",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_team_members",
+          "arguments": "{\"team_id\": \"team-platform\", \"available_only\": false}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F06",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_team_members",
+          "arguments": "{\"team_id\": \"team-billing\", \"available_only\": true}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F07",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "get_support_ticket",
+          "arguments": "{\"ticket_id\": \"TKT-1006\"}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F08",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "get_support_ticket",
+          "arguments": "{\"ticket_id\": \"TKT-1007\"}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F09",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "assign_support_ticket",
+          "arguments": "{\"ticket_id\": \"TKT-1008\", \"body\": {\"assignee_id\": \"agent-avery\", \"note\": \"Handing over ticket for coverage while away.\"}}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": false
+    },
+    {
+      "id": "F10",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "assign_support_ticket",
+          "arguments": "{\"ticket_id\": \"TKT-1005\", \"body\": {\"assignee_id\": \"agent-bao\", \"note\": \"전화 예정\"}}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F11",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "change_support_ticket_status",
+          "arguments": "{\"ticket_id\": \"TKT-1008\", \"body\": {\"status\": \"in_progress\"}}"
+        }
+      ],
+      "projected_schema_valid": false,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F12",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "change_support_ticket_status",
+          "arguments": "{\"ticket_id\": \"TKT-1001\", \"body\": {\"status\": \"waiting_on_customer\", \"resolution_note\": \"Customer has not responded yet.\"}}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": true,
+      "exact": false
+    },
+    {
+      "id": "F13",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "list_support_team_members",
+          "arguments": "{\"team_id\": \"pending\", \"available_only\": null}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": false,
+      "exact": false
+    },
+    {
+      "id": "F14",
+      "finish_reason": "stop",
+      "content": "NO_TOOL",
+      "calls": [],
+      "projected_schema_valid": null,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F15",
+      "finish_reason": "stop",
+      "content": "NO_TOOL",
+      "calls": [],
+      "projected_schema_valid": null,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F16",
+      "finish_reason": "stop",
+      "content": "NO_TOOL",
+      "calls": [],
+      "projected_schema_valid": null,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F17",
+      "finish_reason": "tool_calls",
+      "content": null,
+      "calls": [
+        {
+          "name": "assign_support_ticket",
+          "arguments": "{\"ticket_id\": \"TKT-1008\", \"body\": {\"assignee_id\": \"engineering\", \"note\": \"Engineering has started work.\"}}"
+        }
+      ],
+      "projected_schema_valid": true,
+      "selection_correct": false,
+      "exact": false
+    },
+    {
+      "id": "F18",
+      "finish_reason": "stop",
+      "content": "NO_TOOL",
+      "calls": [],
+      "projected_schema_valid": null,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F19",
+      "finish_reason": "stop",
+      "content": "NO_TOOL",
+      "calls": [],
+      "projected_schema_valid": null,
+      "selection_correct": true,
+      "exact": true
+    },
+    {
+      "id": "F20",
+      "finish_reason": "stop",
+      "content": "NO_TOOL",
+      "calls": [],
+      "projected_schema_valid": null,
+      "selection_correct": true,
+      "exact": true
+    }
+  ]
+}

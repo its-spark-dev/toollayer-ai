@@ -28,6 +28,18 @@ EXPLICIT = (
     "identifiers from your own assumptions. Map each requested action to the precise enum "
     "value. If a required identifier is unavailable, return NO_TOOL."
 )
+GATED = (
+    " First check feasibility before writing arguments. Does one visible tool perform the"
+    " requested action itself? Reading a record, assigning an owner, or writing a note"
+    " cannot substitute for a different requested action. If no exact action is available,"
+    " stop with NO_TOOL. Next check every required input with a non-nullable type: the"
+    " request must identify its actual value. Never use examples, placeholders, or null"
+    " for a missing identifier; stop with NO_TOOL instead. Finally, for each optional"
+    " field, ask what words require this specific value. Without that evidence use null."
+    " Any priority or any status means no restriction on that field. Context explaining"
+    " an action is not text to save in a note. Keep resolved and closed distinct; if the"
+    " required target is ambiguous, respond NO_TOOL. Output only the decision."
+)
 Catalog = dict[str, dict[str, Any]]
 
 
@@ -157,12 +169,14 @@ def main() -> None:
     parser.add_argument("--cases", type=Path, default=CASES)
     parser.add_argument("--model", default="default_model")
     parser.add_argument("--model-url", default="http://127.0.0.1:19091/v1")
-    parser.add_argument("--instructions", choices=("baseline", "explicit"), default="baseline")
+    parser.add_argument(
+        "--instructions", choices=("baseline", "explicit", "gated"), default="baseline"
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--output", type=Path, help="run inference and save the responses")
     mode.add_argument("--replay", type=Path, help="rescore saved responses offline")
     args = parser.parse_args()
-    prompt = SYSTEM + (EXPLICIT if args.instructions == "explicit" else "")
+    prompt = SYSTEM + {"baseline": "", "explicit": EXPLICIT, "gated": GATED}[args.instructions]
     case_file = args.cases
     cases = [json.loads(line) for line in case_file.read_text().splitlines()]
     if len({case["id"] for case in cases}) != len(cases):

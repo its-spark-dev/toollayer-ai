@@ -123,3 +123,40 @@ catalogs, exact prompt, case-file digest and scores.
 
 Stop the model server with Ctrl-C. When finished with the disposable Compose demo, `make down`
 removes its containers and SQLite volume.
+
+## Follow-up after examining the five held-out misses
+
+The following diagnoses concern observable outputs. They are hypotheses about failure modes.
+
+| Case | Observed discrepancy |
+|---|---|
+| H04 | Both mapped Korean “완료 처리된” to closed. The label was resolved, but the wording does not uniquely distinguish the two workflow states. |
+| H05 | Baseline correctly passed team and limit. Explicit added open and low (the first non-null enum choices) despite “any priority” and no status request. |
+| H12 | Baseline looked up the ticket instead of updating its status. Explicit selected the correct write but turned the reason for it into an unsolicited resolution note. The call passed the projected schema. |
+| H14 | Without a team ID, baseline copied team-billing, an example in the field description. Explicit supplied null for the required ID. Neither withheld the call. |
+| H16 | The agent catalog had no status-change tool. Both chose assignment and put the desired change into a note. Neither assignment performs the requested action. |
+
+I froze a third prompt and [20 new caller/request pairs](followup.jsonl) before running inference.
+The prompt checks action availability and grounded required inputs before building arguments,
+then asks for textual support for each optional value. The 12 actionable and 8 abstention cases
+include two identical requests paired across roles to isolate the effect of the catalog.
+Each condition used one fresh conversation per case, identical schemas, the same Qwen3-4B
+weights, temperature 0, seed 42 and a 256-token cap. The experiment scores proposals only.
+
+| Result | Baseline | Explicit | Feasibility-first |
+|---|---:|---:|---:|
+| Right tool, actionable | 12/12 | 12/12 | 12/12 |
+| Right tool and normalized arguments | 9/12 | 9/12 | 9/12 |
+| Exact NO_TOOL when required | 2/8 | 3/8 | 6/8 |
+| Exact overall | 11/20 | 12/20 | 15/20 |
+
+Compared with explicit, the new prompt fixed F14, F16 and F18 without changing any other
+case's exact-match outcome. It still mapped a person to a team filter (F02), invented notes
+(F09, F12), used “pending” as a team ID (F13), and proposed assignment in place of an
+unavailable status update (F17). This targeted sample supports an abstention improvement;
+argument accuracy did not rise. Its case mix is not an estimate of production traffic.
+
+[Baseline](followup-baseline.json) · [Explicit](followup-explicit.json) · [Feasibility-first](followup-gated.json).
+To rescore each file, run the evaluator with `--cases evals/tool-calling/followup.jsonl`
+and `--replay` followed by its path. For live inference use `--instructions` with
+`baseline`, `explicit` or `gated` and specify an output path.
