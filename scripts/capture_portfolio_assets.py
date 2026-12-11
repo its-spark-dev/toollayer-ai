@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -373,6 +372,17 @@ def capture(endpoints: Endpoints, admin_token: str, *, animate: bool) -> list[Pa
         page.wait_for_timeout(500)
         shot("01-register.png")
 
+        page.get_by_role("button", name="3 · Publish").click()
+        page.get_by_role("button", name="Open review draft").wait_for()
+        shot("04-published-versions.png")
+        page.get_by_role("button", name="4 · Deploy").click()
+        page.get_by_text("get_support_ticket", exact=True).wait_for()
+        shot("05-deployment-snapshot.png", full=True)
+
+        if animate:
+            written.append(record_walkthrough(browser, endpoints))
+        page.get_by_role("button", name="1 · Register").click()
+
         # ---- Console: review, with the side-by-side transformation ---------------------
         page.get_by_role("button", name="Analyze document").click()
         try:
@@ -402,21 +412,6 @@ def capture(endpoints: Endpoints, admin_token: str, *, animate: bool) -> list[Pa
         page.wait_for_timeout(500)
         shot("03-provider-projection.png")
 
-        # ---- Console: publish ----------------------------------------------------------
-        page.get_by_role("button", name="1 · Register").click()
-        page.wait_for_timeout(300)
-        page.get_by_role("button", name="3 · Publish").click()
-        page.wait_for_timeout(1200)
-        shot("04-published-versions.png")
-
-        # ---- Console: deployment snapshot ----------------------------------------------
-        page.get_by_role("button", name="4 · Deploy").click()
-        page.wait_for_timeout(400)
-        page.get_by_role("button", name="3 · Publish").click()
-        page.get_by_role("button", name="Create a deployment snapshot").click()
-        page.wait_for_timeout(1600)
-        shot("05-deployment-snapshot.png", full=True)
-
         # ---- Runtime transcripts --------------------------------------------------------
         page.set_content(
             render_terminal(
@@ -442,9 +437,6 @@ def capture(endpoints: Endpoints, admin_token: str, *, animate: bool) -> list[Pa
 
         context.close()
 
-        if animate:
-            record_walkthrough(browser, endpoints, admin_token)
-
         browser.close()
 
     print(
@@ -454,16 +446,10 @@ def capture(endpoints: Endpoints, admin_token: str, *, animate: bool) -> list[Pa
     return written
 
 
-def record_walkthrough(browser: Any, endpoints: Endpoints, admin_token: str) -> None:
-    """Record a paced walkthrough of the console alone.
+def record_walkthrough(browser: Any, endpoints: Endpoints) -> Path:
+    """Film the version-based review and verify runtime access at each rollout stage."""
+    from playwright.sync_api import expect
 
-    Recorded in its own context so the video contains the four pipeline stages and nothing
-    else — the still captures reuse the same page for the runtime transcripts, and those
-    would otherwise appear in the middle of the walkthrough.
-
-    The pacing is deliberate: long enough that each stage is readable without pausing, short
-    enough that the whole thing stays under half a minute.
-    """
     print("  recording the console walkthrough…")
 
     context = browser.new_context(
@@ -477,48 +463,98 @@ def record_walkthrough(browser: Any, endpoints: Endpoints, admin_token: str) -> 
     page = context.new_page()
     page.goto(endpoints.console, wait_until="networkidle")
     page.add_style_tag(content=STABILISE_CSS)
-    page.wait_for_timeout(2000)
+    page.evaluate("""() => {
+        const caption = document.createElement('aside');
+        caption.id = 'capture-caption';
+        caption.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);'
+          + 'z-index:9999;background:#102536;color:white;padding:12px 24px;border-radius:8px;'
+          + 'white-space:pre;text-align:center;font:600 22px/1.45 system-ui;pointer-events:none';
+        document.body.appendChild(caption);
+    }""")
 
-    # Driven entirely through the console, with no API setup: the walkthrough registers a new
-    # draft, and because a version was not named the Control Plane proposes the next one after
-    # what the still captures already published. So the video shows a real second publication
-    # rather than a replayed first one.
-    page.get_by_role("button", name="Analyze document").click()
-    page.get_by_role("tab", name="Side by side").wait_for(timeout=20_000)
+    def caption(text: str) -> None:
+        page.locator("#capture-caption").evaluate(
+            "(element, text) => element.textContent = text", text
+        )
+
+    def probe(role: str, expected: int, revision: int) -> int:
+        # Force the running service to consult the active deployment even before its next poll.
+        refreshed = page.request.post(f"{endpoints.runtime}/v1/snapshot/refresh")
+        if not refreshed.ok or refreshed.json()["snapshot_revision"] != revision:
+            raise CaptureError("runtime loaded an unexpected snapshot revision")
+        result = page.request.post(
+            f"{endpoints.runtime}/v1/tools/get_support_ticket/execute",
+            headers={"x-toollayer-caller": "reviewer@example.org", "x-toollayer-roles": role},
+            data={"arguments": {"ticket_id": "TKT-1001"}},
+        )
+        if result.status != expected or (
+            expected == 403 and result.json()["error"]["code"] != "role_not_permitted"
+        ):
+            raise CaptureError(f"unexpected ticket lookup for {role}: {result.status}")
+        return result.status
+
+    deploy_tab = page.get_by_role("button", name="4 · Deploy")
+    publish_tab = page.get_by_role("button", name="3 · Publish")
+    ticket = page.locator(".served__item").filter(has_text="get_support_ticket")
+    deploy_tab.click()
+    ticket.scroll_into_view_if_needed()
+    baseline = probe("support-agent", 200, 1)
+    caption(
+        f"Active deployment: 0.1.0 · revision 1\nTicket TKT-1001 · support-agent → HTTP {baseline}"
+    )
     page.wait_for_timeout(3000)
 
-    # The governance decision is the part worth watching: a reviewer restricting a
-    # state-changing tool to one role, and the badge appearing on the operation.
-    status_tool = page.get_by_role("button").filter(has_text="change_support_ticket_status").first
-    if status_tool.count():
-        status_tool.click()
-        page.wait_for_timeout(1800)
-        restrict = page.get_by_text("Only these roles").first
-        if restrict.count():
-            restrict.click()
-            page.wait_for_timeout(2400)
-        confirm = page.get_by_text("Require explicit confirmation").first
-        if confirm.count():
-            confirm.click()
-            page.wait_for_timeout(2200)
+    publish_tab.click()
+    caption("Start a review from version 0.1.0 · no OpenAPI upload")
+    open_draft = page.get_by_role("button", name="Open review draft")
+    open_draft.scroll_into_view_if_needed()
+    page.wait_for_timeout(1600)
+    open_draft.click()
+    page.get_by_role("button").filter(has_text="get_support_ticket").click()
+    roles = page.get_by_role("radio", name="Only these roles")
+    roles.scroll_into_view_if_needed()
+    caption("Change who can look up a ticket: support leads only")
+    page.wait_for_timeout(1200)
+    roles.click()
+    expect(page.get_by_role("checkbox", name="support-lead")).to_be_checked()
+    page.wait_for_timeout(2400)
+    page.get_by_role("button", name="Publish 0.2.0", exact=True).click()
+    page.get_by_role("cell", name="0.2.0", exact=True).wait_for()
+    still_allowed = probe("support-agent", 200, 1)
+    caption(
+        "0.2.0 published   |   0.1.0 still active · revision 1\n"
+        f"Same ticket · support-agent → HTTP {still_allowed}"
+    )
+    page.get_by_role("cell", name="0.2.0", exact=True).scroll_into_view_if_needed()
+    page.wait_for_timeout(3400)
+    deploy_tab.click()
+    ticket.scroll_into_view_if_needed()
+    expect(ticket).not_to_contain_text("support-lead")
+    page.wait_for_timeout(2000)
+    publish_tab.click()
+    apply = page.get_by_role("button", name="Create a deployment snapshot")
+    expect(page.get_by_role("combobox")).to_have_value("0.2.0")
+    apply.scroll_into_view_if_needed()
+    caption("Apply version 0.2.0 by creating the next deployment snapshot")
+    page.wait_for_timeout(2400)
+    apply.click()
+    expect(ticket).to_contain_text("support-lead")
+    ticket.scroll_into_view_if_needed()
+    denied = probe("support-agent", 403, 2)
+    allowed = probe("support-lead", 200, 2)
+    caption(
+        "0.2.0 deployed · revision 2\n"
+        f"Same ticket · support-agent → HTTP {denied}   |   support-lead → HTTP {allowed}"
+    )
+    page.wait_for_timeout(4200)
 
-    for tab in ("OpenAI", "Side by side"):
-        page.get_by_role("tab", name=tab).click()
-        page.wait_for_timeout(1800)
-
-    publish = page.get_by_role("button", name="Publish").first
-    if publish.count():
-        publish.click()
-        page.wait_for_timeout(3000)
-
-    snapshot = page.get_by_role("button", name="Create a deployment snapshot")
-    if snapshot.count():
-        snapshot.click()
-        page.wait_for_timeout(3200)
-    page.mouse.wheel(0, 480)
-    page.wait_for_timeout(2600)
-
+    video = page.video
     context.close()
+    target = ASSETS / "control-plane-walkthrough.webm"
+    video.save_as(str(target))
+    video.delete()
+    print(f"  captured {target.relative_to(REPO_ROOT)}")
+    return target
 
 
 def strip_metadata(paths: list[Path]) -> None:
@@ -595,15 +631,6 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     strip_metadata(written)
-    video_dir = ASSETS / "_video"
-    if video_dir.exists():
-        videos = sorted(video_dir.glob("*.webm"))
-        if videos:
-            target = ASSETS / "control-plane-walkthrough.webm"
-            shutil.move(str(videos[-1]), target)
-            print(f"  captured {target.relative_to(REPO_ROOT)}")
-        shutil.rmtree(video_dir, ignore_errors=True)
-
     total = sum(path.stat().st_size for path in ASSETS.glob("*") if path.is_file())
     print(f"\n{len(list(ASSETS.glob('*.png')))} images · {total / 1024:.0f} KiB total")
     return 0

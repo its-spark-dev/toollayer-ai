@@ -123,7 +123,7 @@
       .button.primary {
         background: var(--accent);
         border-color: var(--accent);
-        color: #fff;
+        color: var(--paper);
       }
 
       .button:hover {
@@ -324,15 +324,15 @@
     <header>
       <div class="wrap">
         <h1>ToolLayer AI</h1>
-        <p class="tagline">Build once. Orchestrate anywhere.</p>
+        <p class="tagline">OpenAPI tool control plane and reference runtime</p>
         <p class="lede">
-          An AI application becomes useful when it can call real APIs — and dangerous at the same
-          moment. <strong>ToolLayer AI turns an OpenAPI document into a reviewed, versioned,
-          signed artifact, and gives a runtime the machinery to execute only that, under
-          policy.</strong>
+          During my internship I implemented versioned connector publication and a review workflow
+          for changing access after the original API specification was unavailable. I rebuilt
+          that workflow here with a synthetic support API. Watch when a published permission
+          change actually takes effect for a caller.
         </p>
         <div class="actions">
-          <a class="button primary" href="#walkthrough">Watch the walkthrough</a>
+          <a class="button primary" href="#walkthrough">Watch the 22-second rollout</a>
           <a class="button" href="https://github.com/its-spark-dev/toollayer-ai">Repository</a>
           <a
             class="button"
@@ -341,17 +341,47 @@
           >
           <a
             class="button"
-            href="https://github.com/its-spark-dev/toollayer-ai/blob/main/docs/threat-model.md"
-            >Threat model</a
+            href="#model-evaluation"
+            >Model evaluation</a
           >
         </div>
       </div>
     </header>
 
+    <section id="walkthrough">
+      <div class="wrap">
+        <h2>Publishing and applying a permission change</h2>
+        <p class="sub">
+          The reviewer opens a draft from version 0.1.0 and restricts ticket lookup to support leads.
+          After 0.2.0 is published, the agent can still read the ticket. Watch the runtime response
+          change from HTTP 200 to HTTP 403 when the new deployment snapshot is applied.
+          The captions report calls to the running runtime during capture.
+        </p>
+        <video controls preload="metadata" poster="assets/05-deployment-snapshot.png">
+          <source src="assets/control-plane-walkthrough.webm" type="video/webm" />
+          Your browser cannot play WebM.
+          <a
+            href="https://github.com/its-spark-dev/toollayer-ai/blob/main/docs/assets/control-plane-walkthrough.webm"
+            >Download the walkthrough</a
+          >
+          instead.
+        </video>
+        <figure>
+          <img
+            src="assets/07-runtime-rejection.png"
+            alt="Runtime transcript showing a support agent's direct status-change call rejected with HTTP 403 and the tools visible to that agent."
+          />
+          <figcaption>
+            A separate demo call names the status-change tool directly. The runtime checks the
+            caller’s role and returns <code>role_not_permitted</code>.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
     <section id="problem">
       <div class="wrap">
-        <h2>The problem, and the shape of the answer</h2>
-        <p class="sub">One paragraph each.</p>
+        <h2>Why publish a tool definition?</h2>
         <div class="pair">
           <div>
             <h3>Problem</h3>
@@ -379,8 +409,8 @@
       <div class="wrap">
         <h2>One OpenAPI operation in, one governed tool out</h2>
         <p class="sub">
-          Deterministic: the same document always produces the same tools, which is what makes the
-          published digest mean anything.
+          The converter resolves the source parameters into a tool schema. Publication records the
+          reviewed schema, policy and audit metadata together in the version digest.
         </p>
         <figure>
           <img
@@ -431,38 +461,6 @@
       </div>
     </section>
 
-    <section id="walkthrough">
-      <div class="wrap">
-        <h2>The walkthrough</h2>
-        <p class="sub">
-          Recorded from the running console by <code>make capture</code>, which drives the real
-          application with Playwright. Nothing here is composited by hand.
-        </p>
-        <video controls preload="metadata" poster="assets/02-review-transformation.png">
-          <source src="assets/control-plane-walkthrough.webm" type="video/webm" />
-          Your browser cannot play WebM.
-          <a
-            href="https://github.com/its-spark-dev/toollayer-ai/blob/main/docs/assets/control-plane-walkthrough.webm"
-            >Download the walkthrough</a
-          >
-          instead.
-        </video>
-        <figure>
-          <img
-            src="assets/07-runtime-rejection.png"
-            alt="The runtime playground rejecting a tool call. A support-agent caller attempts the
-            restricted change_support_ticket_status tool and receives a role_not_permitted error,
-            with the decision trace showing the snapshot revision, the resolved tool, and the
-            policy evaluation step that refused it."
-          />
-          <figcaption>
-            Every request returns the trace of what the runtime decided, in order — including the
-            step that refused.
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
     <section id="boundary">
       <div class="wrap">
         <h2>The security boundary that matters most</h2>
@@ -506,12 +504,28 @@
       </div>
     </section>
 
+    <section id="model-evaluation">
+      <div class="wrap">
+        <h2>The right tool can still make the wrong change</h2>
+        <p>
+          On 18 actionable support requests, a local Qwen3-4B picked the expected tool
+          every time. Its first prompt supplied the exact arguments 12 times. When asked
+          to resolve a ticket, it proposed closing it. Both states pass schema validation.
+          Clarifying how to handle missing values and enum choices brought exact matches to
+          16 of 18 on the same cases. Both prompts abstained correctly on five of six further requests.
+        </p>
+        <a href="https://github.com/its-spark-dev/toollayer-ai/tree/main/evals/tool-calling">
+          Read the method, prompts and individual model responses
+        </a>
+      </div>
+    </section>
+
     <section id="status">
       <div class="wrap">
         <h2>Verified status</h2>
         <p class="sub">
-          Every claim on this page corresponds to something that runs. Counts are from the suite,
-          not from memory.
+          The repository workflows define the following checks. See the
+          <a href="https://github.com/its-spark-dev/toollayer-ai/actions">run history</a> for results by commit.
         </p>
         <div class="scroll-x">
           <table>
@@ -523,7 +537,7 @@
             </thead>
             <tbody>
               <tr>
-                <td>297 Python tests across 5 suites, 6 console tests</td>
+                <td>Python unit, contract, integration, security and end-to-end tests, plus console tests</td>
                 <td><span class="pill verified">CI</span></td>
               </tr>
               <tr>
@@ -555,7 +569,6 @@
     <section id="technology">
       <div class="wrap">
         <h2>Technology</h2>
-        <p class="sub">Nothing here is present for keyword value.</p>
         <p>
           Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 with Alembic, JSON Schema Draft
           2020-12, httpx, Ed25519 via <code>cryptography</code>. React 18 and TypeScript for the
@@ -567,7 +580,7 @@
 
     <section id="scope">
       <div class="wrap">
-        <h2>What this is, and what it is not</h2>
+        <h2>Scope of the public demo</h2>
         <div class="note">
           <p style="margin: 0 0 0.6rem">
             <strong>This is a portfolio project, not a production system.</strong> The Control

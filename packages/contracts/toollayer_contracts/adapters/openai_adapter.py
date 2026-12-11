@@ -17,9 +17,8 @@ property's type is widened to admit ``null`` and the name is added to ``required
 then signals "not provided" by passing ``null``.
 
 This is a *controlled normalization*, not a lossless projection: the projected schema accepts
-one value the canonical schema does not. It is safe only because the runtime reverses it
-before validation — :func:`normalize_provider_arguments` drops the ``null`` placeholders, and
-the resulting object is validated against the unmodified canonical schema. The canonical
+one value the canonical schema does not. Consumers of strict-format calls can use
+:func:`normalize_provider_arguments` to drop placeholders before canonical validation. The canonical
 schema, never the projection, decides what actually executes.
 
 This is exactly the kind of provider difference that makes perfect cross-provider portability
@@ -64,6 +63,8 @@ def _strictify(schema: dict[str, Any], *, pointer: str) -> dict[str, Any]:
     is left alone. A property with no declared ``type`` cannot be widened without guessing,
     so it is rejected rather than projected with a weaker meaning.
     """
+    if schema.get("type") == "array" and isinstance(schema.get("items"), dict):
+        return {**schema, "items": _strictify(schema["items"], pointer=f"{pointer}/items")}
     if schema.get("type") != "object":
         return schema
 
@@ -88,9 +89,6 @@ def _strictify(schema: dict[str, Any], *, pointer: str) -> dict[str, Any]:
                 child_pointer,
             )
         child = _strictify(copy.deepcopy(value), pointer=child_pointer)
-        items = child.get("items")
-        if isinstance(items, dict):
-            child["items"] = _strictify(items, pointer=f"{child_pointer}/items")
         if name in optional:
             child = _allow_null(child, child_pointer)
         new_properties[name] = child
@@ -162,5 +160,14 @@ def normalize_provider_arguments(
             )
             if not nullable:
                 continue
-        normalized[name] = value
+        normalized[name] = _normalize_value(declared, value)
     return normalized
+
+
+def _normalize_value(schema: object, value: Any) -> Any:
+    if isinstance(schema, dict):
+        if isinstance(value, dict) and isinstance(schema.get("properties"), dict):
+            return normalize_provider_arguments(schema, value)
+        if isinstance(value, list) and isinstance(schema.get("items"), dict):
+            return [_normalize_value(schema["items"], item) for item in value]
+    return value

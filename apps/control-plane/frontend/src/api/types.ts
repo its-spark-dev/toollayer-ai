@@ -69,12 +69,13 @@ export interface AnalyzedOperation {
   path: string
   method: string
   pointer: string
-  source_operation: Record<string, unknown>
+  source_operation: Record<string, unknown> | null
   tool: ToolDefinition | null
   diagnostics: Diagnostic[]
 }
 
 export interface Analysis {
+  base_version?: string
   analyzer_version: string
   spec_version: string
   api_title: string

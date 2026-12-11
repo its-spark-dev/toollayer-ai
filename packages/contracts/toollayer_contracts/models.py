@@ -203,10 +203,9 @@ class ToolDefinition(_Strict):
     @model_validator(mode="after")
     def _bindings_reference_declared_arguments(self) -> ToolDefinition:
         properties = self.input_schema.get("properties", {})
-        declared = {f"/{name}" for name in properties}
         for binding in self.operation.bindings:
-            root = "/" + binding.argument_pointer.lstrip("/").split("/", 1)[0]
-            if root not in declared:
+            token = binding.argument_pointer.removeprefix("/").split("/", 1)[0]
+            if token.replace("~1", "/").replace("~0", "~") not in properties:
                 raise ValueError("a binding reads an argument the input schema does not declare")
         return self
 

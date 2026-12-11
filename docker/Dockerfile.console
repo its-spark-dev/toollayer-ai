@@ -9,7 +9,7 @@
 # from the build that was tested; docs/deployment.md records how these are updated so pinning
 # does not turn into never patching.
 
-FROM node:20.18.3-alpine AS build
+FROM node:24.24.0-alpine AS build
 WORKDIR /app
 
 COPY apps/control-plane/frontend/package.json apps/control-plane/frontend/package-lock.json ./
@@ -19,9 +19,11 @@ COPY apps/control-plane/frontend/ ./
 COPY examples/ /examples/
 
 ARG VITE_CONTROL_PLANE_URL=http://localhost:8080
+ARG VITE_DEMO_API_URL
 ARG VITE_RUNTIME_URL=http://localhost:8082
 ARG VITE_ADMIN_TOKEN=dev-admin-token-change-me
 ENV VITE_CONTROL_PLANE_URL=$VITE_CONTROL_PLANE_URL \
+    VITE_DEMO_API_URL=$VITE_DEMO_API_URL \
     VITE_RUNTIME_URL=$VITE_RUNTIME_URL \
     VITE_ADMIN_TOKEN=$VITE_ADMIN_TOKEN
 

@@ -77,6 +77,47 @@ class TestIngestion:
 
 
 class TestReview:
+    def test_edit_committed_after_revision_check_is_preserved(
+        self, control_plane, support_api_document, monkeypatch
+    ):
+        from control_plane import service
+
+        draft = _register(control_plane, support_api_document)
+        path = "/admin/v1/connectors/support-api/draft"
+        apply = service.apply_update
+
+        def commit_other_edit(state, update):
+            # Both requests have seen revision 1. Commit a second request between the
+            # first request's application-level revision check and its database write.
+            monkeypatch.setattr(service, "apply_update", apply)
+            winner = control_plane.patch(
+                path,
+                headers=ADMIN_HEADERS,
+                json={
+                    "expected_revision": draft["revision"],
+                    "operations": [{"operation_key": "get /v1/teams", "selection": "excluded"}],
+                },
+            )
+            assert winner.status_code == 200
+            return apply(state, update)
+
+        monkeypatch.setattr(service, "apply_update", commit_other_edit)
+        stale = control_plane.patch(
+            path,
+            headers=ADMIN_HEADERS,
+            json={
+                "expected_revision": draft["revision"],
+                "operations": [{"operation_key": "get /v1/tickets", "selection": "excluded"}],
+            },
+        )
+        assert stale.status_code == 409
+        assert stale.json()["error"]["code"] == "revision_conflict"
+        stored = control_plane.get(path, headers=ADMIN_HEADERS).json()
+        decisions = {op["operation_key"]: op["selection"] for op in stored["review"]["operations"]}
+        assert stored["revision"] == draft["revision"] + 1
+        assert decisions["get /v1/teams"] == "excluded"
+        assert decisions["get /v1/tickets"] == "included"
+
     def test_a_review_update_increments_the_revision(
         self, control_plane, support_api_document: str
     ) -> None:

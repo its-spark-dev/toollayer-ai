@@ -22,7 +22,7 @@ The first exists because documentation rots in ways tests do not catch. The seco
 because a diagram that fails to parse renders as an error box on GitHub and nothing else
 notices — it caught three broken sequence diagrams the first time it ran.
 
-Python 3.11 or 3.12. Node 20+ for the console. No API key, ever.
+Python 3.11 or 3.12. Node 24 LTS for the console. No API key, ever.
 
 ## Ground rules
 

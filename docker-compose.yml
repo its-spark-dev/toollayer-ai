@@ -14,7 +14,7 @@ services:
     image: toollayer-ai:local
     command: ["uvicorn", "demo_api.main:app", "--host", "0.0.0.0", "--port", "8081"]
     ports:
-      - "8081:8081"
+      - "127.0.0.1:${DEMO_API_PORT:-8081}:8081"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8081/healthz')"]
       interval: 5s
@@ -28,12 +28,12 @@ services:
     image: toollayer-ai:local
     command: ["uvicorn", "control_plane.main:app", "--host", "0.0.0.0", "--port", "8080"]
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${CONTROL_PLANE_PORT:-8080}:8080"
     environment:
       TOOLLAYER_CONTROL_PLANE_DATABASE_URL: sqlite:////data/control-plane.db
       TOOLLAYER_ADMIN_TOKEN: ${TOOLLAYER_ADMIN_TOKEN:-dev-admin-token-change-me}
       TOOLLAYER_SERVICE_TOKEN: ${TOOLLAYER_SERVICE_TOKEN:-dev-service-token-change-me}
-      TOOLLAYER_CONTROL_PLANE_CORS_ORIGINS: http://localhost:5173
+      TOOLLAYER_CONTROL_PLANE_CORS_ORIGINS: http://localhost:${CONSOLE_PORT:-5173}
       # Snapshot signing material, supplied by the caller. `make demo-docker` generates an
       # ephemeral pair and exports it, so no key is stored in this file or in any image.
       # Leaving these empty publishes unsigned snapshots, which the runtime below refuses
@@ -55,7 +55,7 @@ services:
     image: toollayer-ai:local
     command: ["uvicorn", "runtime_service.main:app", "--host", "0.0.0.0", "--port", "8082"]
     ports:
-      - "8082:8082"
+      - "127.0.0.1:${RUNTIME_PORT:-8082}:8082"
     depends_on:
       control-plane:
         condition: service_healthy
@@ -73,7 +73,7 @@ services:
       TOOLLAYER_ALLOW_PLAINTEXT_HTTP: "true"
       TOOLLAYER_ALLOW_PRIVATE_ADDRESSES: "true"
       TOOLLAYER_SNAPSHOT_REFRESH_SECONDS: "15"
-      TOOLLAYER_RUNTIME_CORS_ORIGINS: http://localhost:5173
+      TOOLLAYER_RUNTIME_CORS_ORIGINS: http://localhost:${CONSOLE_PORT:-5173}
       # The public half of the Control Plane's signing key. Verification is required by
       # default, so an empty value here makes the runtime refuse every snapshot rather than
       # accept an unauthenticated one — which is the intended failure mode.
@@ -91,9 +91,13 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.console
+      args:
+        VITE_CONTROL_PLANE_URL: http://localhost:${CONTROL_PLANE_PORT:-8080}
+        VITE_RUNTIME_URL: http://localhost:${RUNTIME_PORT:-8082}
+        VITE_DEMO_API_URL: http://demo-api:8081
     image: toollayer-console:local
     ports:
-      - "5173:8080"
+      - "127.0.0.1:${CONSOLE_PORT:-5173}:8080"
     depends_on:
       control-plane:
         condition: service_healthy

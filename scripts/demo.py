@@ -255,6 +255,14 @@ def run(control_plane_url: str, runtime_url: str, demo_api_url: str, admin_token
         question = "show me the open high priority tickets for the billing team"
         print(f'    {BOLD}"{question}"{RESET}')
         outcome = agent.expect("POST", "/v1/chat", 200, json={"utterance": question})
+        result = outcome["result"]
+        if (
+            outcome["selected_tool"] != "list_support_tickets"
+            or result["http_status"] != 200
+            or not result["untrusted"]
+            or not any(item["ticket_id"] == "TKT-1001" for item in result["content"]["items"])
+        ):
+            raise DemoError("the lookup did not return the expected synthetic billing ticket")
         good(f"selected tool  {outcome['selected_tool']}")
         good(f"arguments      {json.dumps(outcome['arguments'], sort_keys=True)}")
         good(
@@ -272,6 +280,13 @@ def run(control_plane_url: str, runtime_url: str, demo_api_url: str, admin_token
             200,
             json={"utterance": "mark ticket TKT-1003 as in progress", "confirmed": True},
         )
+        if (
+            write["selected_tool"] != "change_support_ticket_status"
+            or write["result"]["http_status"] != 200
+            or write["result"]["content"]["ticket_id"] != "TKT-1003"
+            or write["result"]["content"]["status"] != "in_progress"
+        ):
+            raise DemoError("the confirmed call did not return the updated ticket")
         good(f"selected tool  {write['selected_tool']}")
         good(f"arguments      {json.dumps(write['arguments'], sort_keys=True)}")
 

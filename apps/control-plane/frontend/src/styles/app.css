@@ -215,7 +215,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   padding: 1px 7px;
 }
 
-textarea, select, input[type='text'] {
+textarea, select, input[type='text'], input[type='url'] {
   font: inherit;
   padding: 7px 9px;
   border: 1px solid var(--border);

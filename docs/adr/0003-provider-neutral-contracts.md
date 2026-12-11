@@ -36,7 +36,7 @@ kept current. Projection is not free at request time (it is cached per snapshot 
 
 **Accepted, and documented.** Perfect portability is not achievable. The OpenAI strict-mode
 projection performs one **controlled normalization** — widening optional properties to accept
-`null` — which is not lossless. It is safe only because the runtime reverses it and validates
+`null` — which is not lossless. It is safe only because the adapter can reverse it before validation
 against the *unmodified* canonical schema. `docs/contracts.md` §5 states this in full.
 
 ## Alternatives

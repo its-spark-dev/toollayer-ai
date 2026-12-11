@@ -1,5 +1,52 @@
 # Case study: ToolLayer AI
 
+## Internship context and public implementation
+
+During my internship I implemented OpenAPI conversion, persisted connector reviews, and
+publication of versioned tool definitions. On the middleware side I worked on loading those
+versions and enforcing per-tool access during discovery and execution. I also worked on
+preserving optional arguments when projecting tools into a strict provider schema.
+
+### Changing access to a published tool
+
+During my internship, an administrator looking at a published tool could see what it did,
+but the screen did not show who could call it. Publication had already consumed the review
+draft. Even if the administrator knew which permission needed changing, there was no way to
+start that review from the published version.
+
+I added the access rule to the published-tool screen and connected it to a new review
+workflow. The administrator could choose a published version, open a draft based on it,
+change who could call one tool, and publish the result. This worked even when the original
+OpenAPI document was unavailable. I added regression tests for the part that mattered most:
+a permission-only edit preserved the tool's definition and the other tools' access rules.
+The running deployment kept its current policy until an administrator selected the new version.
+
+### How the public demo illustrates the decision
+
+In the public console, **Published versions → Open review draft** opens the selected contract
+for review. It contains the tools that were actually published, with their reviewed definitions
+and access rules. Operations excluded before publication stay out of the new draft.
+
+The rollout test starts with version `0.1.0` deployed. It opens a draft from that version
+without sending the OpenAPI specification, restricts ticket lookup to support leads, and
+publishes `0.1.1`. It compares both contracts and verifies that only the lookup tool’s access
+changed among the tools. Even after a runtime refresh, an agent can still read ticket
+`TKT-1001` under the original snapshot (HTTP 200). After the administrator selects `0.1.1`
+and the runtime loads the new snapshot, the same lookup returns HTTP 403 before reaching the
+support API. A lead can still read the ticket (HTTP 200). Run
+`.venv/bin/pytest -q tests/e2e/test_permission_rollout.py` after project setup.
+[End-to-end rollout test](../tests/e2e/test_permission_rollout.py) · [Console recording](assets/control-plane-walkthrough.webm)
+
+The architecture, tests, and results below describe that public implementation.
+
+Follow one decision through the system. The sample spec exposes a ticket-status operation.
+The reviewer restricts it to support leads, then publishes a version and pins it in a signed
+snapshot. A support agent can still name that tool directly, so the runtime checks the caller
+again before sending any HTTP request. The same demo shows a confirmed write from a lead
+succeeding. Of the six operations analyzed, five are published. The lead can discover all
+five, while the agent sees four. These counts come from the synthetic scenario and can be
+reproduced with `make demo`. [Demo scenario](../scripts/demo.py) · [End-to-end assertions](../tests/e2e/test_full_demo_flow.py)
+
 ## Problem
 
 An AI application that can only talk is of limited use. The value appears when it can *do*
@@ -96,7 +143,7 @@ so an optional argument must be widened to accept `null`. That is **not lossless
 projected schema accepts a value the canonical schema does not.
 
 The resolution is the part worth spelling out. The normalization is *reversible*:
-the runtime strips the `null` placeholders and validates against the **unmodified** canonical
+the adapter provides a helper to strip `null` placeholders before validation against the **unmodified** canonical
 schema. The canonical schema, never the projection, decides what executes — and the round trip
 is asserted in `tests/contract`. An undeclared argument is deliberately *not* stripped, so
 validation rejects it loudly rather than it vanishing quietly.
@@ -142,7 +189,7 @@ configuration enables it.
 
 ## Testing strategy
 
-343 Python tests and 6 console tests, organized by what they protect rather than by coverage.
+349 Python tests and 9 console tests, organized by what they protect rather than by coverage.
 
 | Suite | Protects |
 |---|---|
@@ -162,6 +209,21 @@ defaults for fields the JSON Schema marked required — so a document omitting `
 accepted by one representation and rejected by the other, and the default was *permissive*. A
 document could have been published with a policy nobody wrote. The models were changed to
 require what the schema requires.
+
+The deployment screen exposed a different class of error. After publishing a sixth tool, the
+deployment screen showed six while the runtime still served the five pinned in revision 1.
+The console now reads the active snapshot document. In a browser check against Docker, the console and runtime both showed
+five after publication and six after deployment.
+[Console regression tests](../apps/control-plane/frontend/src/App.test.tsx)
+
+## Measuring model proposals
+
+The deterministic runtime demo proves the execution path can enforce a reviewed policy. I also
+tested how often an actual model proposes what the user asked for. On a fixed bilingual
+support set, Qwen3-4B selected the expected tool on all 18 actionable requests. In one case it
+mapped “resolve” to `closed`, an allowed status with a different meaning. Both prompts also
+invented a team ID when the requested assignee was missing. These cases expose limits of schema
+and role checks even when those checks work correctly. [Method, results and raw responses](../evals/tool-calling/README.md)
 
 ## Engineering trade-offs
 
@@ -217,6 +279,6 @@ In the order that would add the most:
 - Immutable, content-addressed artifacts, with producer authenticity separated from content
   integrity rather than conflated with it.
 - Treating model output as untrusted input and putting the control on the execution path.
-- Layered SSRF defense that survives DNS-level attacks.
+- Destination allowlisting and address checks, with the DNS resolution-to-connect gap documented.
 - Contract testing between two representations of one schema — which caught a real defect.
 - Writing down trade-offs and limitations plainly enough to be argued with.

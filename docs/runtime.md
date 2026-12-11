@@ -185,8 +185,8 @@ canonical layer to be the source of truth and surface where providers actually d
 
 The concrete divergence here is optionality. The Anthropic projection is ordinary JSON Schema
 and needs no change. OpenAI strict function calling requires every declared property to be in
-`required`, so optional properties are widened to accept `null` and the runtime reverses that
-before validation. This is a **controlled normalization**, not a lossless projection: the
+`required`, so optional properties are widened to accept `null` and the adapter provides a normalization helper for strict-mode calls. The demo
+provider emits canonical arguments directly. This is a **controlled normalization**, not a lossless projection: the
 projected schema accepts one value the canonical schema does not, and it is safe only because
 the canonical schema — never the projection — decides what executes. `tests/contract` asserts
 the round trip.

@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from control_plane.models import (
     Connector,
@@ -52,6 +53,7 @@ __all__ = [
     "SnapshotSelection",
     "create_deployment",
     "create_snapshot",
+    "create_version_draft",
     "disable_version",
     "get_active_snapshot",
     "get_connector",
@@ -69,6 +71,17 @@ __all__ = [
 # --------------------------------------------------------------------------------------
 # Connectors and drafts
 # --------------------------------------------------------------------------------------
+
+
+def _flush_draft_change(session: Session) -> None:
+    try:
+        session.flush()
+    except StaleDataError:
+        session.rollback()
+        raise RevisionConflictError(
+            "the draft changed during the request; reload the review before continuing",
+            pointer="/expected_revision",
+        ) from None
 
 
 def register_connector(
@@ -130,7 +143,7 @@ def register_connector(
 
     if connector.draft is not None:
         session.delete(connector.draft)
-        session.flush()
+        _flush_draft_change(session)
 
     draft = ConnectorDraft(
         connector_id=connector.id,
@@ -150,6 +163,67 @@ def register_connector(
     )
     session.add(draft)
     session.flush()
+    return draft
+
+
+def create_version_draft(session: Session, connector_key: str, version: str) -> ConnectorDraft:
+    """Open a review using only the selected immutable contract as input."""
+    row = get_version(session, connector_key, version)
+    connector = row.connector
+    if connector.draft is not None:
+        raise ConflictError("this connector already has a review draft")
+
+    document = row.document
+    operations = []
+    for index, tool in enumerate(document["tools"]):
+        provenance = tool["provenance"]
+        method, path = provenance["source_method"], provenance["source_path"]
+        operations.append(
+            {
+                "key": f"{method} {path}",
+                "method": method,
+                "path": path,
+                "pointer": f"/tools/{index}",
+                "source_operation": None,
+                "tool": tool,
+                "diagnostics": [],
+            }
+        )
+
+    runtime = document["runtime"]
+    analysis = {
+        "base_version": version,
+        "api_title": document["display_name"],
+        "api_summary": document["summary"],
+        "operations": operations,
+        "diagnostics": [],
+        "base_url": runtime["base_url"],
+        "spec_version": document["source"]["spec_version"],
+        "analyzer_version": row.analyzer_version,
+    }
+    source = canonical_json(document).encode("utf-8")
+    draft = ConnectorDraft(
+        connector_id=connector.id,
+        revision=1,
+        proposed_version=_next_version(session, connector),
+        base_url=runtime["base_url"],
+        auth_profile_ref=runtime["auth_profile_ref"],
+        source_bytes=source,
+        source_digest=row.document_digest,
+        source_byte_length=len(source),
+        source_format="json",
+        source_filename=f"{version}.json",
+        spec_version=analysis["spec_version"],
+        analyzer_version=row.analyzer_version,
+        analysis=analysis,
+        review=build_initial_review(analysis).to_dict(),
+    )
+    session.add(draft)
+    try:
+        session.flush()
+    except IntegrityError:
+        session.rollback()
+        raise ConflictError("this connector already has a review draft") from None
     return draft
 
 
@@ -210,7 +284,7 @@ def update_review(
 
     draft.revision += 1
     draft.updated_at = utc_now()
-    session.flush()
+    _flush_draft_change(session)
     return draft
 
 
@@ -252,19 +326,25 @@ def publish_draft(
         )
 
     published_at = utc_now()
+    # A version-based draft stores the published JSON as its review input. The
+    # published contract still traces its tools to the original OpenAPI document.
+    base_version = draft.analysis.get("base_version")
+    base = get_version(session, connector_key, base_version).document if base_version else {}
+    source = base.get("source", {})
     built = build_connector_document(
         connector_key=draft.connector.connector_key,
-        display_name=draft.connector.display_name,
-        summary=draft.connector.summary,
+        display_name=base.get("display_name", draft.connector.display_name),
+        summary=base.get("summary", draft.connector.summary),
         version=target_version,
         analysis=draft.analysis,
         review=ReviewState.from_dict(draft.review),
         base_url=draft.base_url,
         auth_profile_ref=draft.auth_profile_ref,
-        source_filename=draft.source_filename,
-        source_digest=draft.source_digest,
-        source_byte_length=draft.source_byte_length,
+        source_filename=source.get("document_filename", draft.source_filename),
+        source_digest=source.get("document_digest", draft.source_digest),
+        source_byte_length=source.get("byte_length", draft.source_byte_length),
         spec_version=draft.spec_version,
+        labels=tuple(base.get("labels", ())),
         created_at=draft.created_at,
         published_at=published_at,
     )
@@ -274,7 +354,7 @@ def publish_draft(
         version=target_version,
         document=built.document,
         document_digest=built.digest,
-        source_digest=draft.source_digest,
+        source_digest=source.get("document_digest", draft.source_digest),
         analyzer_version=draft.analyzer_version,
         tool_count=built.tool_count,
         published_at=published_at,
@@ -288,7 +368,7 @@ def publish_draft(
     session.delete(draft)
 
     try:
-        session.flush()
+        _flush_draft_change(session)
     except IntegrityError:
         session.rollback()
         raise ImmutabilityError(
