@@ -1,4 +1,14 @@
+![ToolLayer AI — OpenAPI conversion, reviewed tool definitions and governed execution](docs/assets/social-preview.png)
+
 # ToolLayer AI
+
+[![CI](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/codeql.yml)
+[![Pages](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/pages.yml/badge.svg?branch=main)](https://its-spark-dev.github.io/toollayer-ai/)
+[![Latest release](https://img.shields.io/github/v/release/its-spark-dev/toollayer-ai?color=8957e5)](https://github.com/its-spark-dev/toollayer-ai/releases/latest)
+[![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Demo](https://img.shields.io/badge/demo-no%20API%20key-00897B)](#quick-start)
+[![License](https://img.shields.io/badge/license-MIT-e89b20)](LICENSE)
 
 During my internship I built the conversion from OpenAPI operations to tools a language model can call. I implemented the admin workflow for reviewing who could call each tool and publishing the approved definitions as a version. I also worked on the middleware that loaded the deployed version and checked the caller’s access at execution time.
 
@@ -116,4 +126,4 @@ provider round trips, publication, concurrent snapshot use and outbound request 
 
 **Stack** · Python, FastAPI, Pydantic, SQLAlchemy, SQLite/PostgreSQL, React, TypeScript and Docker Compose.
 
-**Provenance** · Independent portfolio implementation with synthetic data. [Clean-room plan](docs/CLEAN_ROOM_PLAN.md) · [License](LICENSE)
+**Provenance** · Independent portfolio implementation with synthetic data. [Implementation provenance](docs/adr/0009-clean-room-implementation.md) · [License](LICENSE)

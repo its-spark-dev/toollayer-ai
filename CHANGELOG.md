@@ -12,6 +12,16 @@ industry standard.
 
 Nothing yet.
 
+## [0.3.0] — 2026-12-11
+
+Open a new review draft from a published connector and change access without re-uploading its OpenAPI specification. A running deployment keeps its existing permissions until it loads a snapshot selecting the new version.
+
+- Detect conflicting draft edits at write time and preserve the first committed review.
+- Inspect the permission rollout in the recorded console walkthrough.
+- Replay three local model evaluations on frozen requests and inspect their tool calls and arguments.
+
+Published contract version: 1.1.0.
+
 ## [0.2.2] — 2026-08-06
 
 Contract version: **unchanged at 1.1.0.** Migration impact: **none.**
@@ -266,7 +276,8 @@ Initial public release. OpenAPI-to-tool conversion, human review, immutable publ
 and deployment snapshots, provider adapters, a governed execution boundary, and the reference
 runtime.
 
-[Unreleased]: https://github.com/its-spark-dev/toollayer-ai/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/its-spark-dev/toollayer-ai/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/its-spark-dev/toollayer-ai/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/its-spark-dev/toollayer-ai/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/its-spark-dev/toollayer-ai/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/its-spark-dev/toollayer-ai/compare/v0.1.0...v0.2.0
