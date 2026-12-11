@@ -13,8 +13,7 @@ exercise filtering, state transitions, or role-based access — so the governanc
 nothing to govern.
 
 There is a further constraint: this repository is a clean-room implementation, and the demo
-domain must be unrelated to any system the author has worked on. `docs/CLEAN_ROOM_PLAN.md`
-records that boundary.
+domain must be unrelated to any system the author has worked on. [ADR 0009](0009-clean-room-implementation.md) records that boundary.
 
 ## Decision
 
