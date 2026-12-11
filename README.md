@@ -2,6 +2,11 @@
 
 # ToolLayer AI
 
+**Presentation**
+
+<a href="https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view"><img alt="Google Slides" width="138" height="44" src="docs/assets/presentation-slides.png"></a>
+<a href="docs/toollayer-ai-product-overview.pdf"><img alt="PDF" width="72" height="44" src="docs/assets/presentation-pdf.png"></a>
+
 [![CI](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/codeql.yml)
 [![Pages](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/pages.yml/badge.svg?branch=main)](https://its-spark-dev.github.io/toollayer-ai/)
@@ -15,8 +20,6 @@
 During my internship I built the conversion from OpenAPI operations to tools a language model can call. I implemented the admin workflow for reviewing who could call each tool and publishing the approved definitions as a version. I also worked on the middleware that loaded the deployed version and checked the caller’s access at execution time.
 
 **ToolLayer AI is my public reconstruction of that workflow.** One design decision connects the pieces: an administrator can reopen a published version, change one tool’s permissions without the original OpenAPI file, and publish a new version. The running deployment keeps its existing permissions until it loads a snapshot that selects the new version. [Engineering case study](docs/portfolio-case-study.md)
-
-[Presentation (Google Slides)](https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view) · [Presentation (PDF)](docs/toollayer-ai-product-overview.pdf)
 
 [Watch the permission rollout](https://its-spark-dev.github.io/toollayer-ai/#walkthrough) · [Run the demo](#quick-start) · [See the model evaluation](evals/tool-calling/README.md)
 
