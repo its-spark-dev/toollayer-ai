@@ -124,9 +124,9 @@ def summarize(cases: list[dict[str, Any]], results: list[dict[str, Any]]) -> dic
     }
 
 
-def replay(path: Path, cases: list[dict[str, Any]]) -> None:
+def replay(path: Path, case_file: Path, cases: list[dict[str, Any]]) -> None:
     report = json.loads(path.read_text())
-    if report["case_sha256"] != hashlib.sha256(CASES.read_bytes()).hexdigest():
+    if report["case_sha256"] != hashlib.sha256(case_file.read_bytes()).hexdigest():
         raise ValueError("the case file differs from the recorded run")
     spec = CASES.parents[2] / "examples" / "support-api.openapi.yaml"
     analysis = analyze_document(load_document(spec.read_bytes(), filename=spec.name))
@@ -154,6 +154,7 @@ def replay(path: Path, cases: list[dict[str, Any]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cases", type=Path, default=CASES)
     parser.add_argument("--model", default="default_model")
     parser.add_argument("--model-url", default="http://127.0.0.1:19091/v1")
     parser.add_argument("--instructions", choices=("baseline", "explicit"), default="baseline")
@@ -162,11 +163,12 @@ def main() -> None:
     mode.add_argument("--replay", type=Path, help="rescore saved responses offline")
     args = parser.parse_args()
     prompt = SYSTEM + (EXPLICIT if args.instructions == "explicit" else "")
-    cases = [json.loads(line) for line in CASES.read_text().splitlines()]
+    case_file = args.cases
+    cases = [json.loads(line) for line in case_file.read_text().splitlines()]
     if len({case["id"] for case in cases}) != len(cases):
         raise ValueError("case IDs must be unique")
     if args.replay:
-        replay(args.replay, cases)
+        replay(args.replay, case_file, cases)
         return
     results = []
     with httpx.Client(timeout=180, trust_env=False) as client:
@@ -197,7 +199,7 @@ def main() -> None:
             print(case["id"], "exact" if result["exact"] else "miss", flush=True)
 
     report = {
-        "case_sha256": hashlib.sha256(CASES.read_bytes()).hexdigest(),
+        "case_sha256": hashlib.sha256(case_file.read_bytes()).hexdigest(),
         "instructions": args.instructions,
         "system_prompt": prompt,
         "temperature": 0,
