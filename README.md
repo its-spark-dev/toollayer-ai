@@ -34,6 +34,12 @@ abstained on **5/6** additional requests. One revised response still invented a 
 These are development-set results from a local 4-bit model. The default demo uses a deterministic
 provider so execution-policy regressions can be replayed. [Evaluation method and limitations](evals/tool-calling/README.md)
 
+**Held-out check.** I froze 16 new English and Korean requests before running either unchanged
+prompt. On the 12 actionable requests, tool selection rose from 11/12 to 12/12, while exact
+tool-and-argument matches fell from 10/12 to 9/12. Both prompts abstained on 2/4 requests
+that required it. The argument gain on the development set did not carry over to this sample.
+[Held-out requests and paired outputs](evals/tool-calling/README.md#held-out-comparison)
+
 ## Quick start
 
 With Python 3.11 or 3.12 and Make installed:
