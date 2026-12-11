@@ -318,6 +318,21 @@
         color: var(--ink-faint);
         font-size: 0.88rem;
       }
+      .tour-nav, .tour-pair { display: grid; gap: 1rem; }
+      .tour-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.5rem 0 0; }
+      .tour-nav a { padding: .85rem; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--paper); text-decoration: none; font-weight: 600; }
+      .tour-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tour-pair figure { min-width: 0; }
+      .tour-pair img { background: #fff; }
+      .tour-pair a { display: block; }
+      .tour-pair a:hover img { border-color: var(--accent); }
+      @media (max-width: 640px) {
+        .wrap { padding-inline: 1rem; }
+        header, section { padding-block: 2rem; }
+        .tour-nav, .tour-pair { grid-template-columns: minmax(0, 1fr); }
+        .tour-nav { gap: .5rem; }
+      }
     </style>
   </head>
   <body>
@@ -349,8 +364,64 @@
             >Model evaluation</a
           >
         </div>
+        <nav class="tour-nav" aria-label="Product tour">
+          <a href="#conversion">Convert OpenAPI</a>
+          <a href="#review">Review tool access</a>
+          <a href="#deployment">Publish and deploy</a>
+        </nav>
       </div>
     </header>
+
+    <section id="conversion">
+      <div class="wrap">
+        <h2>Convert OpenAPI into callable tools</h2>
+        <p class="sub">Resolve API references into typed inputs and HTTP bindings. Compare the original operation with its generated tool, then inspect the format sent to a model.</p>
+        <div class="tour-pair">
+          <figure>
+            <a href="assets/00-hero.png"><img src="assets/00-hero.png" alt="OpenAPI operation beside its canonical tool schema" loading="lazy" /></a>
+            <figcaption>Source and generated tool</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/03-provider-projection.png"><img src="assets/03-provider-projection.png" alt="OpenAI projection of a published tool" loading="lazy" /></a>
+            <figcaption>OpenAI function payload</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="review">
+      <div class="wrap">
+        <h2>Review who can call each tool</h2>
+        <p class="sub">Administrators choose which operations to publish, who can call them and whether a write needs confirmation. A published version can seed a new review draft from its stored tool definitions.</p>
+        <div class="tour-pair">
+          <figure>
+            <a href="assets/02-review-transformation.png"><img src="assets/02-review-transformation.png" alt="Review console with per-operation access controls" loading="lazy" /></a>
+            <figcaption>Operation and access review</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/04-published-versions.png"><img src="assets/04-published-versions.png" alt="Published connector versions with an Open review draft action" loading="lazy" /></a>
+            <figcaption>Published versions and draft entry point</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="deployment">
+      <div class="wrap">
+        <h2>Publish a version and apply it to a deployment</h2>
+        <p class="sub">A signed deployment snapshot selects the versions the runtime serves. The runtime checks caller permissions on execution, including when a request names a restricted tool directly.</p>
+        <div class="tour-pair">
+          <figure>
+            <a href="assets/05-deployment-snapshot.png"><img src="assets/05-deployment-snapshot.png" alt="Active snapshot and the tool policies it serves" loading="lazy" /></a>
+            <figcaption>Active snapshot and tool access</figcaption>
+          </figure>
+          <figure>
+            <a href="assets/07-runtime-rejection.png"><img src="assets/07-runtime-rejection.png" alt="Runtime response rejecting a restricted call with HTTP 403" loading="lazy" /></a>
+            <figcaption>A direct call rejected at runtime</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
 
     <section id="walkthrough">
       <div class="wrap">
@@ -370,16 +441,6 @@
           >
           instead.
         </video>
-        <figure>
-          <img
-            src="assets/07-runtime-rejection.png"
-            alt="Runtime transcript showing a support agent's direct status-change call rejected with HTTP 403 and the tools visible to that agent."
-          />
-          <figcaption>
-            A separate demo call names the status-change tool directly. The runtime checks the
-            caller’s role and returns <code>role_not_permitted</code>.
-          </figcaption>
-        </figure>
       </div>
     </section>
 
@@ -406,30 +467,6 @@
             </p>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section id="transformation">
-      <div class="wrap">
-        <h2>One OpenAPI operation in, one governed tool out</h2>
-        <p class="sub">
-          The converter resolves the source parameters into a tool schema. Publication records the
-          reviewed schema, policy and audit metadata together in the version digest.
-        </p>
-        <figure>
-          <img
-            src="assets/00-hero.png"
-            alt="The Tool Control Plane's review console. On the left, the source OpenAPI operation
-            listSupportTickets with its status parameter referencing a shared TicketStatus schema.
-            On the right, the generated provider-neutral tool definition: tool_name
-            list_support_tickets, a closed JSON Schema Draft 2020-12 input schema, and the status
-            enum resolved inline from the reference."
-          />
-          <figcaption>
-            The <code>$ref</code> is resolved, the input schema is closed, and the model-facing
-            description is separated from the execution details the model never sees.
-          </figcaption>
-        </figure>
       </div>
     </section>
 
