@@ -318,6 +318,24 @@
         color: var(--ink-faint);
         font-size: 0.88rem;
       }
+      .presentation-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .65rem;
+        margin-bottom: 1.25rem;
+      }
+      .presentation-links .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 70px;
+      }
+      .presentation-links .button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
       .tour-nav, .tour-pair { display: grid; gap: 1rem; }
       .tour-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 1.5rem 0 0; }
       .tour-nav a { padding: .85rem; border: 1px solid var(--line); border-radius: 8px;
@@ -340,6 +358,11 @@
       <div class="wrap">
         <h1>ToolLayer AI</h1>
         <p class="tagline">OpenAPI tool control plane and reference runtime</p>
+        <nav class="presentation-links" aria-label="Presentation">
+          <span>Presentation</span>
+          <a class="button" href="https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view">Google Slides</a>
+          <a class="button" href="assets/toollayer-ai-product-overview.pdf">PDF</a>
+        </nav>
         <p class="lede">
           During my internship I converted OpenAPI operations into tools a language model can call.
           I built the workflow administrators used to review access and publish a version, and
@@ -364,10 +387,6 @@
             >Model evaluation</a
           >
         </div>
-        <p style="margin: 1rem 0 0">
-          <a href="https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view">Presentation (Google Slides)</a> ·
-          <a href="assets/toollayer-ai-product-overview.pdf">Presentation (PDF)</a>
-        </p>
         <nav class="tour-nav" aria-label="Product tour">
           <a href="#conversion">Convert OpenAPI</a>
           <a href="#review">Review tool access</a>
