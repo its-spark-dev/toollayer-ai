@@ -1,16 +1,12 @@
 # ToolLayer AI
 
-A control plane for turning OpenAPI operations into tools a language model can call. The public demo uses an invented support desk:
-a ticket is a customer request, and agents and leads are example caller roles. An agent can
-look up a ticket. Closing it takes a lead and explicit confirmation. The runtime enforces the published rule even when a caller names
-the tool directly.
+During my internship I built the conversion from OpenAPI operations to tools a language model can call. I implemented the admin workflow for reviewing who could call each tool and publishing the approved definitions as a version. I also worked on the middleware that loaded the deployed version and checked the caller’s access at execution time.
 
-[Watch the permission rollout](https://its-spark-dev.github.io/toollayer-ai/#walkthrough) ·
-[Run the demo](#quick-start) · [See the model evaluation](evals/tool-calling/README.md)
+**ToolLayer AI is my public reconstruction of that workflow.** One design decision connects the pieces: an administrator can reopen a published version, change one tool’s permissions without the original OpenAPI file, and publish a new version. The running deployment keeps its existing permissions until it loads a snapshot that selects the new version. [Engineering case study](docs/portfolio-case-study.md)
 
-**My contribution.** During my internship I implemented OpenAPI conversion, connector review and versioned publication. I added a way for administrators to see who could call a published tool and change that access even after the original specification was unavailable. On the middleware side, I worked on caller access checks and preserving optional arguments across provider formats. [Engineering case study](docs/portfolio-case-study.md)
+[Watch the permission rollout](https://its-spark-dev.github.io/toollayer-ai/#walkthrough) · [Run the demo](#quick-start) · [See the model evaluation](evals/tool-calling/README.md)
 
-**Try that decision in the public reconstruction.** In the recording, a reviewer opens a draft from `0.1.0` and restricts ticket lookup to leads. The same agent can still read ticket `TKT-1001` after `0.2.0` is published (HTTP 200). Applying the new snapshot changes that response to HTTP 403. The demo and measurements use synthetic support data. [22-second console recording](docs/assets/control-plane-walkthrough.webm)
+**Demo example.** A synthetic support API supplies the tools and data for the recording. A reviewer restricts a ticket lookup tool to team leads. Publishing that change leaves the same agent’s lookup at HTTP 200. Applying it to the deployment changes the response to HTTP 403. [22-second console recording](docs/assets/control-plane-walkthrough.webm)
 
 ![Review console pairing an OpenAPI ticket lookup with its generated provider-neutral tool definition, including resolved parameter types and validation rules.](docs/assets/00-hero.png)
 
