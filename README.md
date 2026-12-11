@@ -26,7 +26,7 @@ During my internship I built the conversion from OpenAPI operations to tools a l
 
 ### Review what the model will see
 
-The converter follows OpenAPI references and describes each operation with a tool name, a closed input schema and bindings for path, query and body arguments. In the review console, an administrator can inspect the source beside the generated definition, exclude an operation, restrict its audience or require confirmation before a write. In the synthetic demo, six operations enter review and five become published tools.
+Start by [registering an OpenAPI document](docs/assets/01-register.png). The converter follows OpenAPI references and describes each operation with a tool name, a closed input schema and bindings for path, query and body arguments. In the review console, an administrator can inspect the source beside the generated definition, exclude an operation, restrict its audience or require confirmation before a write. In the synthetic demo, six operations enter review and five become published tools.
 
 | Review the conversion | Inspect a provider format |
 |:---|:---|
