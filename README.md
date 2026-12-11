@@ -4,8 +4,8 @@
 
 **Presentation**
 
-<a href="https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view"><img alt="Google Slides" height="44" src="https://img.shields.io/badge/Google%20Slides-1d4ed8?style=for-the-badge"></a>
-<a href="docs/toollayer-ai-product-overview.pdf"><img alt="PDF" height="44" src="https://img.shields.io/badge/PDF-334155?style=for-the-badge"></a>
+<a href="https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view"><img alt="Google Slides" width="138" height="44" src="docs/assets/presentation-slides.png"></a>
+<a href="docs/toollayer-ai-product-overview.pdf"><img alt="PDF" width="72" height="44" src="docs/assets/presentation-pdf.png"></a>
 
 [![CI](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/its-spark-dev/toollayer-ai/actions/workflows/codeql.yml)
