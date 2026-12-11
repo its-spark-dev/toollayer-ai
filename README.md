@@ -16,6 +16,8 @@ During my internship I built the conversion from OpenAPI operations to tools a l
 
 **ToolLayer AI is my public reconstruction of that workflow.** One design decision connects the pieces: an administrator can reopen a published version, change one tool’s permissions without the original OpenAPI file, and publish a new version. The running deployment keeps its existing permissions until it loads a snapshot that selects the new version. [Engineering case study](docs/portfolio-case-study.md)
 
+[Presentation (Google Slides)](https://docs.google.com/presentation/d/1VGJVl2w2y0aeAexxIioQrOu8LfpZ2-3CZRhX35sosu8/view) · [Presentation (PDF)](docs/toollayer-ai-product-overview.pdf)
+
 [Watch the permission rollout](https://its-spark-dev.github.io/toollayer-ai/#walkthrough) · [Run the demo](#quick-start) · [See the model evaluation](evals/tool-calling/README.md)
 
 **Demo example.** A synthetic support API supplies the tools and data for the recording. A reviewer restricts a ticket lookup tool to team leads. Publishing that change leaves the same agent’s lookup at HTTP 200. Applying it to the deployment changes the response to HTTP 403. [22-second console recording](docs/assets/control-plane-walkthrough.webm)
